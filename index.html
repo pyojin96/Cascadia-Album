@@ -125,6 +125,9 @@
   </style>
 </head>
 <body class="hex-bg text-stone-100 min-h-screen antialiased selection:bg-pinegold-500/30 selection:text-pinegold-300">
+  <!-- Dedicated Pure Audio Engine (prevents mobile/car Bluetooth from suspending playback as a video) -->
+  <audio id="audioEngine" preload="metadata" playsinline></audio>
+
   <!-- Hidden file inputs for bulk audio/video, custom artwork, and per-track media -->
   <input
     id="bulkAudioInput"
@@ -183,6 +186,18 @@
         <span>CASCADIA TABLETOP SOUNDTRACK ARCHIVE</span>
       </div>
       <div class="flex flex-wrap items-center gap-2">
+        <button
+          id="btnWakeLock"
+          type="button"
+          class="px-3 py-2 rounded-lg text-xs sm:text-sm font-medium bg-forest-850/90 hover:bg-forest-800 text-stone-200 border border-pinegold-400/25 transition flex items-center gap-1.5"
+          title="Keep screen awake while driving / connected to Car Bluetooth"
+        >
+          <svg class="w-4 h-4 text-pinegold-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+          </svg>
+          <span id="wakeLockLabel">Screen On: Off</span>
+        </button>
         <button
           id="btnLoadFiles"
           type="button"
@@ -255,9 +270,10 @@
           </div>
 
           <div class="relative group w-full max-w-[300px] aspect-square rounded-2xl overflow-hidden border border-pinegold-400/35 shadow-2xl bg-forest-950">
-            <!-- Unified Media Element: plays audio for all formats and displays embedded MP4 cover/video -->
+            <!-- Muted Visual Video Layer: displays embedded MP4 cover artwork while audio runs via <audio> -->
             <video
-              id="audioElement"
+              id="videoVisualEl"
+              muted
               playsinline
               preload="metadata"
               class="absolute inset-0 w-full h-full object-cover opacity-0 pointer-events-none transition-opacity duration-300"
@@ -748,7 +764,8 @@
   <script>
     /**
      * Cascadia — 1st Album (English Edition) Data & Player Logic
-     * Self-contained single-file web application.
+     * Dual-engine architecture: dedicated <audio> engine for resilient background/Car Bluetooth playback
+     * + muted <video> layer for embedded MP4 cover display.
      */
     const ALBUM_TRACKS = [
       {
@@ -1184,14 +1201,15 @@ A world we made our own little forest
     const state = {
       currentIndex: 0,
       isPlaying: false,
+      userPaused: true,
       playbackMode: 'none', // 'file' | 'synth' | 'none'
       isShuffle: false,
       repeatMode: 0, // 0: off, 1: repeat all, 2: repeat one
       volume: 0.8,
       isMuted: false,
       largeLyrics: false,
-      loadedFiles: {}, // trackNum -> { file?: File, url: string, name?: string }
-      trackCovers: {}, // trackNum -> { url: string, name: string }
+      loadedFiles: {}, // trackNum -> { file?: File, url: string, name?: string, isVideo?: boolean }
+      trackCovers: {}, // trackNum -> { url: string, name: string, fromVideo?: boolean }
       artworkViewMode: 'track', // 'track' | 'album'
       hasCustomAlbumCover: false,
       albumCoverName: '',
@@ -1201,10 +1219,14 @@ A world we made our own little forest
       synthNodes: [],
       pendingSingleTrackNum: null,
       pendingSingleCoverTrackNum: null,
+      wakeLockSentinel: null,
+      keepScreenOn: false,
+      btResumeTimers: [],
     };
 
     // DOM Elements
-    const audioEl = document.getElementById('audioElement');
+    const audioEl = document.getElementById('audioEngine');
+    const videoVisualEl = document.getElementById('videoVisualEl');
     const tracklistContainer = document.getElementById('tracklistContainer');
     const lyricsBody = document.getElementById('lyricsBody');
     const lyricsPanelHeading = document.getElementById('lyricsPanelHeading');
@@ -1224,6 +1246,8 @@ A world we made our own little forest
     const btnShuffle = document.getElementById('btnShuffle');
     const btnRepeat = document.getElementById('btnRepeat');
     const repeatModeLabel = document.getElementById('repeatModeLabel');
+    const btnWakeLock = document.getElementById('btnWakeLock');
+    const wakeLockLabel = document.getElementById('wakeLockLabel');
 
     const seekSlider = document.getElementById('seekSlider');
     const currentTimeLabel = document.getElementById('currentTimeLabel');
@@ -1259,7 +1283,42 @@ A world we made our own little forest
     const coverStatusText = document.getElementById('coverStatusText');
     const loadedCountBadge = document.getElementById('loadedCountBadge');
 
-    // Bespoke per-track inline SVG cover artwork (shown when no custom/hosted track image is set)
+    // Screen Wake Lock (for in-car dashboard use)
+    async function requestScreenWakeLock() {
+      if (!('wakeLock' in navigator)) {
+        showToast('Screen Wake Lock is not supported in this browser');
+        return;
+      }
+      try {
+        state.wakeLockSentinel = await navigator.wakeLock.request('screen');
+        state.keepScreenOn = true;
+        wakeLockLabel.textContent = 'Screen On: Active';
+        btnWakeLock.classList.add('border-pinegold-400', 'text-pinegold-300', 'bg-pinegold-500/15');
+        state.wakeLockSentinel.addEventListener('release', () => {
+          if (!state.keepScreenOn) {
+            wakeLockLabel.textContent = 'Screen On: Off';
+            btnWakeLock.classList.remove('border-pinegold-400', 'text-pinegold-300', 'bg-pinegold-500/15');
+          }
+        });
+      } catch (_) {
+        state.keepScreenOn = false;
+        wakeLockLabel.textContent = 'Screen On: Off';
+      }
+    }
+
+    async function releaseScreenWakeLock() {
+      state.keepScreenOn = false;
+      if (state.wakeLockSentinel) {
+        try {
+          await state.wakeLockSentinel.release();
+        } catch (_) {}
+        state.wakeLockSentinel = null;
+      }
+      wakeLockLabel.textContent = 'Screen On: Off';
+      btnWakeLock.classList.remove('border-pinegold-400', 'text-pinegold-300', 'bg-pinegold-500/15');
+    }
+
+    // Bespoke per-track inline SVG cover artwork
     function getTrackSvgArtwork(trackNum) {
       const svgs = {
         1: `<svg viewBox="0 0 200 200" class="w-full h-full block" role="img" aria-label="Track 01 Starting Habitat">
@@ -1373,7 +1432,6 @@ A world we made our own little forest
     // Automatically capture a thumbnail frame from an MP4 file for tracklist & Now Playing bar
     function extractMp4Thumbnail(trackNum, mediaUrl, fileName) {
       if (!mediaUrl) return;
-      // Do not overwrite a manually uploaded custom track cover image
       if (state.trackCovers[trackNum] && !state.trackCovers[trackNum].fromVideo) return;
 
       const tempVideo = document.createElement('video');
@@ -1395,7 +1453,6 @@ A world we made our own little forest
           canvas.height = size;
           const ctx = canvas.getContext('2d');
 
-          // Center-crop square thumbnail
           const minSide = Math.min(vw, vh);
           const sx = (vw - minSide) / 2;
           const sy = (vh - minSide) / 2;
@@ -1428,6 +1485,35 @@ A world we made our own little forest
       tempVideo.addEventListener('seeked', captureFrame, { once: true });
     }
 
+    // Synchronize muted visual video layer with pure audio engine when screen is visible
+    function syncVisualVideoPlayback(shouldPlay) {
+      const track = ALBUM_TRACKS[state.currentIndex];
+      const loadedMedia = state.loadedFiles[track.num];
+      const hasLiveMp4 = Boolean(loadedMedia && loadedMedia.isVideo && loadedMedia.url);
+
+      if (!hasLiveMp4 || state.playbackMode !== 'file') {
+        videoVisualEl.pause();
+        videoVisualEl.removeAttribute('src');
+        videoVisualEl.classList.add('opacity-0');
+        return;
+      }
+
+      if (videoVisualEl.src !== loadedMedia.url) {
+        videoVisualEl.src = loadedMedia.url;
+      }
+
+      if (shouldPlay && document.visibilityState === 'visible') {
+        if (Math.abs((videoVisualEl.currentTime || 0) - (audioEl.currentTime || 0)) > 0.35) {
+          try {
+            videoVisualEl.currentTime = audioEl.currentTime || 0;
+          } catch (_) {}
+        }
+        videoVisualEl.play().catch(() => {});
+      } else {
+        videoVisualEl.pause();
+      }
+    }
+
     // Update the main cover artwork panel and the Now Playing thumbnail for the active track
     function renderActiveArtwork() {
       const track = ALBUM_TRACKS[state.currentIndex];
@@ -1442,7 +1528,6 @@ A world we made our own little forest
         nowPlayingArtBox.innerHTML = getTrackSvgArtwork(track.num);
       }
 
-      // Keep mobile lockscreen / notification artwork synchronized
       updateMediaSessionMetadata(track);
 
       // 2. Update toggle pill state
@@ -1457,7 +1542,7 @@ A world we made our own little forest
       }
 
       // Reset all visual layers
-      audioEl.classList.add('opacity-0', 'pointer-events-none');
+      videoVisualEl.classList.add('opacity-0', 'pointer-events-none');
       customCoverImg.classList.add('hidden');
       trackCoverImg.classList.add('hidden');
       trackCoverSvgContainer.classList.add('hidden');
@@ -1476,7 +1561,7 @@ A world we made our own little forest
 
       // Track Art View Mode
       if (hasLiveMp4 && state.playbackMode === 'file') {
-        audioEl.classList.remove('opacity-0');
+        videoVisualEl.classList.remove('opacity-0');
         coverStatusText.textContent = `Playing MP4 Cover • Track ${track.code}`;
       } else if (trackCover && trackCover.url) {
         trackCoverImg.src = trackCover.url;
@@ -1499,7 +1584,7 @@ A world we made our own little forest
       updateMediaSessionMetadata(track);
     }
 
-    // Mobile Lockscreen & Notification Controls (Media Session API)
+    // Mobile Lockscreen & Car Bluetooth AVRCP Controls (Media Session API)
     function updateMediaSessionMetadata(track) {
       if (!('mediaSession' in navigator) || !track) return;
 
@@ -1552,8 +1637,23 @@ A world we made our own little forest
       if (!('mediaSession' in navigator)) return;
 
       const actionHandlers = [
-        ['play', () => { if (!state.isPlaying) togglePlayPause(); }],
-        ['pause', () => { if (state.isPlaying) togglePlayPause(); }],
+        ['play', () => {
+          state.userPaused = false;
+          if (!state.isPlaying) togglePlayPause();
+        }],
+        ['pause', () => {
+          // Ignore transient Bluetooth AVRCP pause pulses emitted right as screen turns off
+          if (document.visibilityState === 'hidden' && !state.userPaused && state.isPlaying) {
+            scheduleBluetoothResume();
+            return;
+          }
+          state.userPaused = true;
+          if (state.isPlaying) togglePlayPause();
+        }],
+        ['stop', () => {
+          state.userPaused = true;
+          if (state.isPlaying) togglePlayPause();
+        }],
         ['previoustrack', () => playPreviousTrack()],
         ['nexttrack', () => playNextTrack()],
         ['seekbackward', (details) => {
@@ -1591,6 +1691,25 @@ A world we made our own little forest
         try {
           navigator.mediaSession.setActionHandler(action, handler);
         } catch (_) {}
+      });
+    }
+
+    // Resilient resume helper when Car Bluetooth or mobile OS pauses audio upon screen lock
+    function scheduleBluetoothResume() {
+      state.btResumeTimers.forEach((id) => clearTimeout(id));
+      state.btResumeTimers = [];
+
+      [80, 300, 750].forEach((delay) => {
+        const timerId = setTimeout(() => {
+          if (!state.userPaused && state.isPlaying && state.playbackMode === 'file' && audioEl.paused && !audioEl.ended) {
+            audioEl.play().then(() => {
+              if ('mediaSession' in navigator) {
+                navigator.mediaSession.playbackState = 'playing';
+              }
+            }).catch(() => {});
+          }
+        }, delay);
+        state.btResumeTimers.push(timerId);
       });
     }
 
@@ -1682,7 +1801,6 @@ A world we made our own little forest
           selectTrack(idx, true);
         });
 
-        // Per-row drag & drop for audio/video or cover image
         row.addEventListener('dragover', (e) => {
           e.preventDefault();
           e.stopPropagation();
@@ -1783,7 +1901,7 @@ A world we made our own little forest
     function updateSourceBadge(track) {
       const loaded = state.loadedFiles[track.num];
       if (loaded) {
-        nowPlayingSourceBadge.textContent = loaded.isVideo ? 'MP4 Video + Audio Ready' : 'Audio File Ready';
+        nowPlayingSourceBadge.textContent = loaded.isVideo ? 'Bluetooth Audio + MP4 Cover' : 'Audio File Ready';
         nowPlayingSourceBadge.className =
           'text-[11px] px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-400/30 font-medium';
       } else {
@@ -1832,7 +1950,7 @@ A world we made our own little forest
       }, 3200);
     }
 
-    // Synth Preview Engine (plays gentle ambient chords when no audio file is attached)
+    // Synth Preview Engine
     function stopSynthPreview() {
       if (state.synthTimer) {
         clearInterval(state.synthTimer);
@@ -1892,13 +2010,14 @@ A world we made our own little forest
       }, 250);
     }
 
-    // Playback Controls
+    // Playback Controls (Pure Audio Engine + Muted Visual Layer)
     async function selectTrack(index, autoplay = true) {
       state.currentIndex = (index + ALBUM_TRACKS.length) % ALBUM_TRACKS.length;
       const track = ALBUM_TRACKS[state.currentIndex];
 
       stopSynthPreview();
       audioEl.pause();
+      videoVisualEl.pause();
       seekSlider.value = 0;
       currentTimeLabel.textContent = '0:00';
 
@@ -1921,11 +2040,13 @@ A world we made our own little forest
       renderLyricsAndNotes(track);
 
       if (autoplay) {
+        state.userPaused = false;
         state.isPlaying = true;
         updatePlayPauseUI();
         if (state.playbackMode === 'file') {
           try {
             await audioEl.play();
+            syncVisualVideoPlayback(true);
           } catch (err) {
             state.isPlaying = false;
             updatePlayPauseUI();
@@ -1935,7 +2056,9 @@ A world we made our own little forest
         }
         renderActiveArtwork();
       } else {
+        state.userPaused = true;
         state.isPlaying = false;
+        syncVisualVideoPlayback(false);
         updatePlayPauseUI();
       }
     }
@@ -1943,14 +2066,17 @@ A world we made our own little forest
     async function togglePlayPause() {
       const track = ALBUM_TRACKS[state.currentIndex];
       if (state.isPlaying) {
+        state.userPaused = true;
         state.isPlaying = false;
         if (state.playbackMode === 'file') {
           audioEl.pause();
+          syncVisualVideoPlayback(false);
         } else {
           stopSynthPreview();
         }
         updatePlayPauseUI();
       } else {
+        state.userPaused = false;
         state.isPlaying = true;
         updatePlayPauseUI();
         const loaded = state.loadedFiles[track.num];
@@ -1961,6 +2087,7 @@ A world we made our own little forest
           }
           try {
             await audioEl.play();
+            syncVisualVideoPlayback(true);
           } catch (_) {
             state.isPlaying = false;
             updatePlayPauseUI();
@@ -1987,6 +2114,7 @@ A world we made our own little forest
     function playPreviousTrack() {
       if (state.playbackMode === 'file' && audioEl.currentTime > 4) {
         audioEl.currentTime = 0;
+        syncVisualVideoPlayback(state.isPlaying);
         return;
       }
       if (state.playbackMode === 'synth' && state.synthElapsed > 4) {
@@ -2005,7 +2133,9 @@ A world we made our own little forest
       }
       const isLast = state.currentIndex === ALBUM_TRACKS.length - 1;
       if (isLast && state.repeatMode === 0 && !state.isShuffle) {
+        state.userPaused = true;
         state.isPlaying = false;
+        syncVisualVideoPlayback(false);
         stopSynthPreview();
         updatePlayPauseUI();
         return;
@@ -2267,6 +2397,35 @@ A world we made our own little forest
       btnPrev.addEventListener('click', playPreviousTrack);
       btnNext.addEventListener('click', playNextTrack);
 
+      btnWakeLock.addEventListener('click', async () => {
+        if (state.keepScreenOn) {
+          await releaseScreenWakeLock();
+          showToast('Screen Wake Lock turned off');
+        } else {
+          await requestScreenWakeLock();
+          if (state.keepScreenOn) {
+            showToast('Screen will stay awake while driving');
+          }
+        }
+      });
+
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') {
+          if (state.keepScreenOn && !state.wakeLockSentinel) {
+            requestScreenWakeLock();
+          }
+          if (state.isPlaying && state.playbackMode === 'file') {
+            syncVisualVideoPlayback(true);
+          }
+        } else if (document.visibilityState === 'hidden') {
+          // Pause only the muted decorative video layer while pure <audio> continues over Bluetooth
+          videoVisualEl.pause();
+          if (!state.userPaused && state.isPlaying && state.playbackMode === 'file') {
+            scheduleBluetoothResume();
+          }
+        }
+      });
+
       btnShuffle.addEventListener('click', () => {
         state.isShuffle = !state.isShuffle;
         btnShuffle.classList.toggle('border-pinegold-400', state.isShuffle);
@@ -2287,6 +2446,7 @@ A world we made our own little forest
         const val = parseFloat(seekSlider.value);
         if (state.playbackMode === 'file') {
           audioEl.currentTime = val;
+          syncVisualVideoPlayback(state.isPlaying);
         } else {
           state.synthElapsed = val;
         }
@@ -2370,7 +2530,10 @@ A world we made our own little forest
       document.getElementById('btnResetAll').addEventListener('click', async () => {
         audioEl.pause();
         audioEl.removeAttribute('src');
+        videoVisualEl.pause();
+        videoVisualEl.removeAttribute('src');
         stopSynthPreview();
+        state.userPaused = true;
         state.isPlaying = false;
         state.loadedFiles = {};
         state.trackCovers = {};
@@ -2432,7 +2595,7 @@ A world we made our own little forest
         document.body.removeChild(tempArea);
       });
 
-      // Media Element Events
+      // Pure Audio Engine Events
       audioEl.addEventListener('loadedmetadata', () => {
         if (state.playbackMode === 'file' && Number.isFinite(audioEl.duration)) {
           seekSlider.max = audioEl.duration;
@@ -2452,29 +2615,26 @@ A world we made our own little forest
         }
       });
 
-      // Keep UI synced if OS lockscreen pauses/resumes media, and resume seamlessly when screen turns off on mobile
       audioEl.addEventListener('play', () => {
-        if (state.playbackMode === 'file' && !state.isPlaying) {
-          state.isPlaying = true;
-          updatePlayPauseUI();
+        if (state.playbackMode === 'file') {
+          state.userPaused = false;
+          if (!state.isPlaying) {
+            state.isPlaying = true;
+            updatePlayPauseUI();
+          }
+          syncVisualVideoPlayback(true);
         }
       });
 
       audioEl.addEventListener('pause', () => {
-        // When mobile screen locks while playing, attempt to keep audio active in background
-        if (document.visibilityState === 'hidden' && state.isPlaying && state.playbackMode === 'file' && !audioEl.ended) {
-          setTimeout(() => {
-            if (state.isPlaying && audioEl.paused && !audioEl.ended) {
-              audioEl.play().catch(() => {
-                state.isPlaying = false;
-                updatePlayPauseUI();
-              });
-            }
-          }, 150);
+        // Resist unintended pauses caused by screen lock or Car Bluetooth AVRCP events
+        if (!state.userPaused && state.isPlaying && state.playbackMode === 'file' && !audioEl.ended) {
+          scheduleBluetoothResume();
           return;
         }
         if (state.playbackMode === 'file' && state.isPlaying && !audioEl.ended) {
           state.isPlaying = false;
+          syncVisualVideoPlayback(false);
           updatePlayPauseUI();
         }
       });
