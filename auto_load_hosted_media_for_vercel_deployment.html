@@ -1,0 +1,2401 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CASCADIA — 1st Album (English Edition) Web Player</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+    rel="stylesheet"
+  />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            display: ['Cinzel', 'Georgia', 'serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            forest: {
+              950: '#07100c',
+              900: '#0c1b14',
+              850: '#11241b',
+              800: '#172f24',
+              700: '#214233',
+            },
+            slatewild: {
+              900: '#0f171a',
+              850: '#162125',
+              800: '#1e2c31',
+            },
+            pinegold: {
+              300: '#f5d58b',
+              400: '#eab959',
+              500: '#d69e36',
+              600: '#b37b1d',
+            },
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    /* Custom subtle hexagonal grid motif inspired by Cascadia habitat tiles */
+    .hex-bg {
+      background-color: #07100c;
+      background-image:
+        radial-gradient(circle at 18% 12%, rgba(234, 185, 89, 0.09), transparent 42%),
+        radial-gradient(circle at 84% 20%, rgba(45, 112, 85, 0.16), transparent 45%),
+        radial-gradient(circle at 50% 95%, rgba(22, 61, 46, 0.25), transparent 55%),
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='97' viewBox='0 0 56 97'%3E%3Cg fill='none' stroke='%23eab959' stroke-opacity='0.055' stroke-width='1'%3E%3Cpath d='M28 1L55 16.5V47.5L28 63L1 47.5V16.5L28 1Z'/%3E%3Cpath d='M28 63L55 78.5V109.5L28 125L1 109.5V78.5L28 63Z' transform='translate(0 -15)'/%3E%3C/g%3E%3C/svg%3E");
+    }
+
+    /* Custom seekable range slider styling */
+    input[type='range'].cascadia-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    input[type='range'].cascadia-slider::-webkit-slider-runnable-track {
+      height: 6px;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.14);
+    }
+
+    input[type='range'].cascadia-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 9999px;
+      background: #eab959;
+      border: 2px solid #07100c;
+      margin-top: -4px;
+      box-shadow: 0 0 10px rgba(234, 185, 89, 0.55);
+      transition: transform 0.15s ease;
+    }
+
+    input[type='range'].cascadia-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.18);
+    }
+
+    input[type='range'].cascadia-slider::-moz-range-track {
+      height: 6px;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.14);
+    }
+
+    input[type='range'].cascadia-slider::-moz-range-thumb {
+      width: 14px;
+      height: 14px;
+      border-radius: 9999px;
+      background: #eab959;
+      border: 2px solid #07100c;
+      box-shadow: 0 0 10px rgba(234, 185, 89, 0.55);
+    }
+
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(12, 27, 20, 0.6);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(234, 185, 89, 0.25);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(234, 185, 89, 0.45);
+    }
+  </style>
+</head>
+<body class="hex-bg text-stone-100 min-h-screen antialiased selection:bg-pinegold-500/30 selection:text-pinegold-300">
+  <!-- Hidden file inputs for bulk audio, custom artwork, and per-track audio -->
+  <input
+    id="bulkAudioInput"
+    type="file"
+    accept=".mp3,.wav,.ogg,.m4a,.flac,.webm,audio/*"
+    multiple
+    webkitdirectory
+    class="hidden"
+  />
+  <input
+    id="multiAudioInput"
+    type="file"
+    accept=".mp3,.wav,.ogg,.m4a,.flac,.webm,audio/*"
+    multiple
+    class="hidden"
+  />
+  <input
+    id="coverUploadInput"
+    type="file"
+    accept="image/*"
+    class="hidden"
+  />
+  <input
+    id="singleTrackAudioInput"
+    type="file"
+    accept=".mp3,.wav,.ogg,.m4a,.flac,.webm,audio/*"
+    class="hidden"
+  />
+
+  <!-- Toast / Status Notification Banner -->
+  <div
+    id="toastBanner"
+    role="status"
+    aria-live="polite"
+    class="fixed bottom-5 right-5 z-50 max-w-sm transform translate-y-20 opacity-0 pointer-events-none transition-all duration-300 rounded-xl border border-pinegold-400/40 bg-forest-900/95 backdrop-blur-md px-4 py-3 text-sm text-stone-100 shadow-2xl flex items-center gap-3"
+  >
+    <span class="w-2.5 h-2.5 rounded-full bg-pinegold-400 shrink-0"></span>
+    <span id="toastMessage">Ready</span>
+  </div>
+
+  <!-- Main Container -->
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+    <!-- Top Bar -->
+    <header class="flex flex-wrap items-center justify-between gap-3 border-b border-pinegold-400/15 pb-4">
+      <div class="flex items-center gap-2.5 text-xs sm:text-sm text-pinegold-300/90 font-medium tracking-wide">
+        <svg class="w-5 h-5 text-pinegold-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <path d="M12 2L20.66 7V17L12 22L3.34 17V7L12 2Z" />
+          <path d="M12 7L16 14H8L12 7Z" />
+        </svg>
+        <span>CASCADIA TABLETOP SOUNDTRACK ARCHIVE</span>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <button
+          id="btnLoadFiles"
+          type="button"
+          class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-pinegold-500 hover:bg-pinegold-400 text-forest-950 transition shadow-lg shadow-pinegold-500/15 flex items-center gap-1.5"
+        >
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="17 8 12 3 7 8" />
+            <line x1="12" y1="3" x2="12" y2="15" />
+          </svg>
+          <span>Load Audio Files</span>
+        </button>
+        <button
+          id="btnLoadFolder"
+          type="button"
+          class="px-3 py-2 rounded-lg text-xs sm:text-sm font-medium bg-forest-800/90 hover:bg-forest-700 text-stone-200 border border-pinegold-400/25 transition flex items-center gap-1.5"
+          title="Select a folder containing audio files"
+        >
+          <svg class="w-4 h-4 text-pinegold-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
+          </svg>
+          <span>Folder</span>
+        </button>
+        <button
+          id="btnResetAll"
+          type="button"
+          class="px-3 py-2 rounded-lg text-xs sm:text-sm font-medium bg-slatewild-850/90 hover:bg-slatewild-800 text-stone-300 border border-white/10 transition"
+          title="Clear loaded local audio files & custom cover"
+        >
+          Reset Media
+        </button>
+      </div>
+    </header>
+
+    <!-- Album Header & Bulk Dropzone -->
+    <section
+      id="bulkDropzone"
+      class="relative rounded-2xl border border-pinegold-400/25 bg-forest-900/75 backdrop-blur-md p-5 sm:p-7 shadow-2xl transition-all"
+    >
+      <!-- Drop overlay when dragging files -->
+      <div
+        id="dropOverlay"
+        class="hidden absolute inset-0 z-20 rounded-2xl border-2 border-dashed border-pinegold-400 bg-forest-950/90 backdrop-blur-sm flex-col items-center justify-center text-center p-6 pointer-events-none"
+      >
+        <div class="w-12 h-12 rounded-full bg-pinegold-500/20 border border-pinegold-400/50 flex items-center justify-center mb-3 text-pinegold-300">
+          <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="17 8 12 3 7 8" />
+            <line x1="12" y1="3" x2="12" y2="15" />
+          </svg>
+        </div>
+        <p class="text-base sm:text-lg font-semibold text-pinegold-300">Drop Audio Files or Cover Artwork Here</p>
+        <p class="text-xs sm:text-sm text-stone-300 mt-1">
+          Tracks auto-match by number (01–09) or song title (MP3, WAV, OGG, M4A, FLAC, WebM)
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center">
+        <!-- Album Artwork Slot -->
+        <div class="lg:col-span-4 flex flex-col items-center">
+          <div class="relative group w-full max-w-[300px] aspect-square rounded-2xl overflow-hidden border border-pinegold-400/35 shadow-2xl bg-forest-950">
+            <!-- Custom Uploaded Image -->
+            <img
+              id="customCoverImg"
+              alt="Cascadia 1st Album Custom Cover Artwork"
+              class="hidden w-full h-full object-cover"
+            />
+
+            <!-- Built-in Pacific Northwest Wilderness SVG Fallback Artwork -->
+            <svg
+              id="fallbackCoverSvg"
+              viewBox="0 0 400 400"
+              class="w-full h-full block"
+              role="img"
+              aria-label="Cascadia Pacific Northwest Wilderness Cover Artwork"
+            >
+              <defs>
+                <linearGradient id="skyGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#0b1d18" />
+                  <stop offset="52%" stop-color="#193b2e" />
+                  <stop offset="85%" stop-color="#3c5a3c" />
+                  <stop offset="100%" stop-color="#b68638" />
+                </linearGradient>
+                <linearGradient id="sunGlow" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#f7da8c" stop-opacity="0.75" />
+                  <stop offset="100%" stop-color="#eab959" stop-opacity="0" />
+                </linearGradient>
+                <linearGradient id="riverGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#4ea89d" />
+                  <stop offset="100%" stop-color="#184743" />
+                </linearGradient>
+                <linearGradient id="pineDark" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#0e241b" />
+                  <stop offset="100%" stop-color="#06110c" />
+                </linearGradient>
+              </defs>
+
+              <!-- Sky & Horizon -->
+              <rect width="400" height="400" fill="url(#skyGrad)" />
+              <circle cx="200" cy="185" r="115" fill="url(#sunGlow)" />
+
+              <!-- Subtle Hex Tile Motif in Sky -->
+              <g stroke="#f5d58b" stroke-opacity="0.14" stroke-width="1" fill="none">
+                <polygon points="200,48 228,64 228,96 200,112 172,96 172,64" />
+                <polygon points="146,79 174,95 174,127 146,143 118,127 118,95" />
+                <polygon points="254,79 282,95 282,127 254,143 226,127 226,95" />
+              </g>
+
+              <!-- Cascade Mountain Range -->
+              <polygon points="35,235 125,125 175,175 225,102 295,182 365,235" fill="#28473c" />
+              <polygon points="225,102 248,132 232,140 222,130 210,142 198,132" fill="#eef5f0" opacity="0.88" />
+              <polygon points="125,125 142,146 128,152 118,143 108,152 98,146" fill="#eef5f0" opacity="0.72" />
+
+              <!-- Midground Forest Ridge -->
+              <path d="M0 225 Q100 195 200 220 T400 212 L400 320 L0 320 Z" fill="#132e23" />
+
+              <!-- Winding River -->
+              <path
+                d="M214 218 C195 245, 245 265, 185 298 C135 325, 165 362, 130 400 L225 400 C250 362, 210 325, 252 296 C295 266, 232 242, 226 218 Z"
+                fill="url(#riverGrad)"
+              />
+              <!-- River highlights -->
+              <path d="M198 282 C175 296, 175 312, 160 325" stroke="#bfeae2" stroke-width="2" stroke-opacity="0.45" fill="none" />
+              <path d="M212 332 C192 348, 188 368, 172 388" stroke="#bfeae2" stroke-width="2" stroke-opacity="0.35" fill="none" />
+
+              <!-- Foreground Pine Trees Left & Right -->
+              <g fill="url(#pineDark)">
+                <polygon points="22,315 52,165 82,315" />
+                <polygon points="58,325 92,195 126,325" />
+                <polygon points="0,340 28,225 56,340" />
+                <polygon points="275,320 308,185 341,320" />
+                <polygon points="318,335 352,155 386,335" />
+                <polygon points="352,350 382,215 412,350" />
+              </g>
+
+              <!-- Foreground Meadow & Earth -->
+              <path d="M0 315 Q120 298 200 322 T400 310 L400 400 L0 400 Z" fill="#0b1c15" />
+
+              <!-- Wildlife Silhouettes: Soaring Hawk -->
+              <path
+                d="M278 118 Q290 109 302 118 Q314 109 326 118 Q313 116 302 123 Q291 116 278 118 Z"
+                fill="#f5d58b"
+                opacity="0.9"
+              />
+
+              <!-- Wildlife Silhouettes: Jumping Salmon in River -->
+              <path
+                d="M188 306 Q200 295 212 302 L217 297 L216 305 L221 309 L214 308 Q202 313 188 306 Z"
+                fill="#e7a89c"
+              />
+
+              <!-- Wildlife Silhouettes: Elk on Left Bank -->
+              <g fill="#07110c">
+                <ellipse cx="96" cy="318" rx="22" ry="11" />
+                <path d="M114 313 L124 292 L133 294 L124 316 Z" />
+                <rect x="80" y="325" width="4" height="16" rx="1.5" />
+                <rect x="89" y="326" width="4" height="15" rx="1.5" />
+                <rect x="104" y="325" width="4" height="16" rx="1.5" />
+                <rect x="112" y="325" width="4" height="15" rx="1.5" />
+                <!-- Antlers -->
+                <path
+                  d="M126 292 L122 276 M122 283 L115 279 M123 279 L129 273 M130 293 L136 278 M134 285 L141 282"
+                  stroke="#07110c"
+                  stroke-width="2.2"
+                  stroke-linecap="round"
+                  fill="none"
+                />
+              </g>
+
+              <!-- Wildlife Silhouettes: Pair of Bears -->
+              <g fill="#07110c">
+                <ellipse cx="258" cy="326" rx="15" ry="9" />
+                <circle cx="272" cy="322" r="6" />
+                <rect x="247" y="332" width="3.5" height="10" rx="1" />
+                <rect x="263" y="332" width="3.5" height="10" rx="1" />
+
+                <ellipse cx="288" cy="330" rx="12" ry="7.5" />
+                <circle cx="300" cy="327" r="5" />
+                <rect x="279" y="335" width="3" height="8" rx="1" />
+                <rect x="292" y="335" width="3" height="8" rx="1" />
+              </g>
+
+              <!-- Wildlife Silhouettes: Fox on Right -->
+              <g fill="#d97724">
+                <ellipse cx="332" cy="336" rx="10" ry="6" />
+                <polygon points="340,332 349,330 343,338" />
+                <path d="M322 335 Q306 328 310 340 Q316 343 323 339 Z" fill="#eab959" />
+              </g>
+
+              <!-- Featured Pinecone Emblem in Center Foreground -->
+              <g transform="translate(200, 355)">
+                <circle cx="0" cy="0" r="24" fill="#eab959" opacity="0.16" />
+                <ellipse cx="0" cy="0" rx="9" ry="13" fill="#c78828" stroke="#f5d58b" stroke-width="1.2" />
+                <path
+                  d="M-7 -5 Q0 0 7 -5 M-8 1 Q0 6 8 1 M-6 7 Q0 11 6 7"
+                  stroke="#693f09"
+                  stroke-width="1.5"
+                  fill="none"
+                />
+                <line x1="0" y1="-13" x2="0" y2="-17" stroke="#f5d58b" stroke-width="1.8" stroke-linecap="round" />
+              </g>
+
+              <!-- Subtle Frame Border -->
+              <rect x="10" y="10" width="380" height="380" rx="14" fill="none" stroke="#eab959" stroke-opacity="0.35" stroke-width="1.5" />
+            </svg>
+
+            <!-- Hover action to upload custom cover -->
+            <button
+              id="btnChangeCover"
+              type="button"
+              class="absolute inset-x-3 bottom-3 py-2 px-3 rounded-lg bg-forest-950/85 hover:bg-forest-900 text-pinegold-300 border border-pinegold-400/30 backdrop-blur-md text-xs font-medium opacity-95 sm:opacity-0 sm:group-hover:opacity-100 transition flex items-center justify-center gap-1.5"
+            >
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+                <circle cx="8.5" cy="8.5" r="1.5" />
+                <polyline points="21 15 16 10 5 21" />
+              </svg>
+              <span>Upload Custom Cover</span>
+            </button>
+          </div>
+          <span id="coverStatusText" class="mt-2.5 text-[11px] text-stone-400">
+            Default Pacific Northwest Artwork Active
+          </span>
+        </div>
+
+        <!-- Album Metadata & Bulk Dropzone Controls -->
+        <div class="lg:col-span-8 space-y-4">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-pinegold-500/15 border border-pinegold-400/30 text-pinegold-300 text-xs font-semibold tracking-wider uppercase">
+            <span>1st Album • English Edition</span>
+            <span class="text-pinegold-400/60">•</span>
+            <span id="headerTrackCount">9 Tracks</span>
+            <span class="text-pinegold-400/60">•</span>
+            <span id="loadedCountBadge" class="text-emerald-300">0 / 9 Audio Loaded</span>
+          </div>
+
+          <div>
+            <h1 class="font-display text-2xl sm:text-4xl font-bold tracking-wide text-stone-50">
+              CASCADIA — 1ST ALBUM <span class="text-pinegold-400">(ENGLISH EDITION)</span>
+            </h1>
+            <p class="mt-1.5 text-sm sm:text-base text-stone-300 font-normal">
+              Pacific Northwest Tabletop Soundtrack • Inspired by Habitat Tiles, Wildlife Scoring &amp; Nature Tokens
+            </p>
+          </div>
+
+          <!-- Bulk Dropzone Box -->
+          <div
+            class="rounded-xl border border-dashed border-pinegold-400/35 bg-forest-950/65 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+          >
+            <div class="space-y-1">
+              <p class="text-sm font-semibold text-stone-100 flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-pinegold-400"></span>
+                <span>Smart Track Matcher Dropzone</span>
+              </p>
+              <p class="text-xs text-stone-400 leading-relaxed">
+                Drag &amp; drop multiple audio files here (or use <strong class="text-stone-200">Load Audio Files</strong> / <strong class="text-stone-200">Folder</strong>).
+                Files are automatically matched by leading number (<span class="font-mono text-pinegold-300">01</span>–<span class="font-mono text-pinegold-300">09</span>) or song keywords.
+                If a local file isn’t loaded yet, you can still explore with the optional <strong class="text-pinegold-300">Synth Preview</strong> tone.
+              </p>
+            </div>
+            <div class="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
+              <button
+                id="btnBulkSelect"
+                type="button"
+                class="w-full sm:w-auto px-4 py-2.5 rounded-lg text-xs font-semibold bg-forest-800 hover:bg-forest-700 text-pinegold-300 border border-pinegold-400/35 transition whitespace-nowrap"
+              >
+                Select Audio Files
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive Audio Player Bar -->
+    <section
+      aria-label="Audio Player Controls"
+      class="rounded-2xl border border-pinegold-400/30 bg-slatewild-900/90 backdrop-blur-md p-4 sm:p-6 shadow-2xl space-y-4"
+    >
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <!-- Now Playing Info -->
+        <div class="min-w-0 flex-1">
+          <div class="flex flex-wrap items-center gap-2">
+            <span
+              id="nowPlayingTrackNum"
+              class="font-mono text-xs px-2 py-0.5 rounded bg-pinegold-500/20 text-pinegold-300 border border-pinegold-400/30 font-semibold"
+            >
+              TRACK 01
+            </span>
+            <span
+              id="nowPlayingSourceBadge"
+              class="text-[11px] px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-400/30 font-medium"
+            >
+              Synth Preview Ready (No Local File)
+            </span>
+            <span id="nowPlayingGenre" class="text-xs text-stone-400">
+              Ambient Classical • Instrumental
+            </span>
+          </div>
+          <h2 id="nowPlayingTitle" class="mt-1.5 text-lg sm:text-xl font-bold text-stone-50 truncate">
+            Intro: Starting Habitat — The First Breath of Pine
+          </h2>
+          <p id="nowPlayingRule" class="text-xs sm:text-sm text-stone-400 truncate">
+            Opening quiet pine air, delicate piano chords, and the calm anticipation of laying the first habitat tile.
+          </p>
+        </div>
+
+        <!-- Transport Controls -->
+        <div class="flex items-center justify-center sm:justify-start lg:justify-end gap-2 sm:gap-3 shrink-0">
+          <button
+            id="btnShuffle"
+            type="button"
+            aria-label="Toggle Shuffle"
+            title="Shuffle"
+            class="p-2.5 rounded-xl border border-white/10 bg-forest-900/80 text-stone-300 hover:text-pinegold-300 hover:border-pinegold-400/35 transition"
+          >
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="16 3 21 3 21 8" />
+              <line x1="4" y1="20" x2="21" y2="3" />
+              <polyline points="21 16 21 21 16 21" />
+              <line x1="15" y1="15" x2="21" y2="21" />
+              <line x1="4" y1="4" x2="9" y2="9" />
+            </svg>
+          </button>
+
+          <button
+            id="btnPrev"
+            type="button"
+            aria-label="Previous Track"
+            title="Previous Track"
+            class="p-2.5 rounded-xl border border-white/10 bg-forest-900/80 text-stone-200 hover:text-pinegold-300 hover:border-pinegold-400/35 transition"
+          >
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <polygon points="19 20 9 12 19 4 19 20" />
+              <line x1="5" y1="19" x2="5" y2="5" />
+            </svg>
+          </button>
+
+          <button
+            id="btnPlayPause"
+            type="button"
+            aria-label="Play or Pause"
+            class="w-12 h-12 rounded-full bg-pinegold-500 hover:bg-pinegold-400 text-forest-950 flex items-center justify-center shadow-lg shadow-pinegold-500/25 transition transform active:scale-95"
+          >
+            <!-- Play Icon -->
+            <svg id="iconPlay" class="w-6 h-6 translate-x-0.5" viewBox="0 0 24 24" fill="currentColor">
+              <polygon points="6 4 20 12 6 20 6 4" />
+            </svg>
+            <!-- Pause Icon -->
+            <svg id="iconPause" class="hidden w-6 h-6" viewBox="0 0 24 24" fill="currentColor">
+              <rect x="6" y="4" width="4" height="16" rx="1" />
+              <rect x="14" y="4" width="4" height="16" rx="1" />
+            </svg>
+          </button>
+
+          <button
+            id="btnNext"
+            type="button"
+            aria-label="Next Track"
+            title="Next Track"
+            class="p-2.5 rounded-xl border border-white/10 bg-forest-900/80 text-stone-200 hover:text-pinegold-300 hover:border-pinegold-400/35 transition"
+          >
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <polygon points="5 4 15 12 5 20 5 4" />
+              <line x1="19" y1="5" x2="19" y2="19" />
+            </svg>
+          </button>
+
+          <button
+            id="btnRepeat"
+            type="button"
+            aria-label="Toggle Repeat Mode"
+            title="Repeat: Off"
+            class="px-2.5 py-2.5 rounded-xl border border-white/10 bg-forest-900/80 text-stone-300 hover:text-pinegold-300 hover:border-pinegold-400/35 transition flex items-center gap-1 text-xs font-mono"
+          >
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="17 1 21 5 17 9" />
+              <path d="M3 11V9a4 4 0 0 1 4-4h14" />
+              <polyline points="7 23 3 19 7 15" />
+              <path d="M21 13v2a4 4 0 0 1-4 4H3" />
+            </svg>
+            <span id="repeatModeLabel" class="hidden sm:inline">OFF</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Progress Bar & Volume Row -->
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-center pt-1">
+        <!-- Seek Bar -->
+        <div class="md:col-span-9 flex items-center gap-3">
+          <span id="currentTimeLabel" class="font-mono text-xs text-stone-300 w-11 text-right shrink-0">0:00</span>
+          <input
+            id="seekSlider"
+            type="range"
+            min="0"
+            max="100"
+            value="0"
+            step="0.1"
+            aria-label="Seek Track Position"
+            class="cascadia-slider w-full"
+          />
+          <span id="durationLabel" class="font-mono text-xs text-stone-400 w-11 shrink-0">0:00</span>
+        </div>
+
+        <!-- Volume Control -->
+        <div class="md:col-span-3 flex items-center justify-end gap-2.5">
+          <button
+            id="btnMute"
+            type="button"
+            aria-label="Mute or Unmute"
+            title="Mute / Unmute"
+            class="p-1.5 rounded-lg text-stone-300 hover:text-pinegold-300 transition"
+          >
+            <svg id="iconVolumeOn" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+              <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+              <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+            </svg>
+            <svg id="iconVolumeMute" class="hidden w-4 h-4 text-rose-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+              <line x1="23" y1="9" x2="17" y2="15" />
+              <line x1="17" y1="9" x2="23" y2="15" />
+            </svg>
+          </button>
+          <input
+            id="volumeSlider"
+            type="range"
+            min="0"
+            max="1"
+            step="0.01"
+            value="0.8"
+            aria-label="Volume"
+            class="cascadia-slider w-24 sm:w-28"
+          />
+          <span id="volumeValue" class="font-mono text-xs text-stone-400 w-9 text-right">80%</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Main Two-Column Content: Tracklist (Left) & Lyrics/Liner Notes (Right) -->
+    <main class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <!-- 9-Track List -->
+      <section
+        aria-label="Album Tracklist"
+        class="lg:col-span-6 rounded-2xl border border-pinegold-400/20 bg-forest-900/75 backdrop-blur-md overflow-hidden shadow-xl"
+      >
+        <div class="px-5 py-4 border-b border-white/10 flex items-center justify-between">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-stone-50">Tracklist — English Edition</h2>
+            <p class="text-xs text-stone-400">Click any track to play or inspect its lyrics &amp; scoring notes</p>
+          </div>
+          <span class="font-mono text-xs text-pinegold-300 bg-pinegold-500/10 border border-pinegold-400/25 px-2.5 py-1 rounded-md">
+            01 – 09
+          </span>
+        </div>
+
+        <div id="tracklistContainer" class="divide-y divide-white/5">
+          <!-- Populated dynamically via JavaScript -->
+        </div>
+      </section>
+
+      <!-- Lyrics & Liner Notes Panel -->
+      <section
+        aria-label="Lyrics and Liner Notes"
+        class="lg:col-span-6 rounded-2xl border border-pinegold-400/20 bg-forest-900/75 backdrop-blur-md overflow-hidden shadow-xl"
+      >
+        <div class="px-5 py-4 border-b border-white/10 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 id="lyricsPanelHeading" class="text-base sm:text-lg font-bold text-stone-50">
+              Lyrics &amp; Liner Notes
+            </h2>
+            <p id="lyricsPanelSub" class="text-xs text-stone-400">
+              Track 01 • Instrumental Liner Notes
+            </p>
+          </div>
+          <div class="flex items-center gap-2">
+            <!-- Font size toggle -->
+            <button
+              id="btnFontSize"
+              type="button"
+              class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slatewild-850 hover:bg-slatewild-800 text-stone-200 border border-white/10 transition"
+              title="Toggle Lyrics Text Size"
+            >
+              Text: <span id="fontSizeLabel" class="text-pinegold-300 font-semibold">Normal</span>
+            </button>
+            <!-- Copy Lyrics button -->
+            <button
+              id="btnCopyLyrics"
+              type="button"
+              class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-pinegold-500/20 hover:bg-pinegold-500/30 text-pinegold-300 border border-pinegold-400/35 transition flex items-center gap-1.5"
+            >
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+              </svg>
+              <span id="copyBtnLabel">Copy Lyrics</span>
+            </button>
+          </div>
+        </div>
+
+        <div id="lyricsBody" class="p-5 sm:p-6 max-h-[680px] overflow-y-auto space-y-5 text-sm leading-relaxed">
+          <!-- Populated dynamically via JavaScript -->
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Hidden HTML5 Audio Element -->
+  <audio id="audioElement" preload="metadata"></audio>
+
+  <script>
+    /**
+     * Cascadia — 1st Album (English Edition) Data & Player Logic
+     * Self-contained single-file web application.
+     */
+    const ALBUM_TRACKS = [
+      {
+        num: 1,
+        code: '01',
+        title: 'Intro: Starting Habitat',
+        englishTitle: 'The First Breath of Pine',
+        genre: 'Ambient Classical',
+        kind: 'Instrumental',
+        keywords: ['intro', 'starting', 'habitat', 'first breath', 'pine'],
+        ruleNote:
+          'Opening quiet pine air, gentle piano harmonics, and the calm anticipation of laying the first starting habitat tile.',
+        linerNote:
+          'No lyrics — an instrumental overture setting the morning mist of the Pacific Northwest before the first tile is placed on the table.',
+        synthChord: [220.0, 277.18, 329.63, 440.0],
+        synthDuration: 90,
+        lyrics: null,
+      },
+      {
+        num: 2,
+        code: '02',
+        title: 'Pair of Bears (Eng Ver.)',
+        englishTitle: 'Where The Ferns Are Found',
+        genre: 'Indie Folk',
+        kind: 'Male Vocal',
+        keywords: ['pair', 'bears', 'bear', 'ferns', 'found'],
+        ruleNote:
+          'Inspired by bear scoring patterns that reward carefully paired bears while keeping other bears at a respectful distance.',
+        linerNote:
+          'Warm acoustic indie folk told from a male vocal perspective, celebrating patient placement and connecting rivers, forests, and wildlife.',
+        synthChord: [196.0, 246.94, 293.66, 392.0],
+        synthDuration: 120,
+        lyrics: `[Intro]
+(Mmm, yeah)
+(Ooh)
+
+[Verse 1]
+First tile laid on a quiet ground
+A sprawling forest where the ferns are found
+I place a mountain and I place a stream
+Piecing together a beautiful dream
+
+[Chorus]
+Oh, the beauty when it all connects
+Every river and every nest
+We're building a home where the wild can run
+A green paradise under the sun
+
+[Verse 2]
+Salmon swimming in the river so clear
+The majestic elk is drawing near
+Every placement feels so right and true
+Making a world for me and you
+
+[Chorus]
+Oh, the beauty when it all connects
+Every river and every nest
+We're building a home where the wild can run
+A green paradise under the sun
+
+Oh, the beauty when it all connects
+Every river and every nest
+We're building a home where the wild can run
+A green paradise under the sun
+
+[Outro]
+(As the sun begins to set)
+We find our perfect place at last
+In this green paradise
+That we have built with our own hands`,
+      },
+      {
+        num: 3,
+        code: '03',
+        title: 'Salmon Run (Eng Ver.)',
+        englishTitle: 'Silver Against the Current',
+        genre: 'Chamber Jazz Waltz',
+        kind: 'Female Vocal',
+        keywords: ['salmon', 'run', 'silver', 'current'],
+        ruleNote:
+          'Captures the thrill of extending an unbroken salmon run where longer connected chains push scores higher.',
+        linerNote:
+          'A lively 3/4 chamber jazz waltz with upright bass walk, piano sparkle, and bright female vocals chasing momentum upstream.',
+        synthChord: [261.63, 329.63, 392.0, 493.88],
+        synthDuration: 115,
+        lyrics: `[Verse 1]
+Up against the current we are moving strong
+Rushing waters calling singing out a song
+Scale after scale flashing under morning sun
+This is the journey where the story has begun
+
+[Chorus]
+Flowing in a circle breaking through the stream!
+A long and endless river making up a dream!
+Count up the scores and let the points collide!
+A wave of silver swimming proudly side by side!
+Never gonna stop we keep it moving fast!
+Building up a chain that is designed to last!
+
+[Verse 2]
+Every twist and turn a brand new puzzle piece
+This momentum here is never going to cease
+Through the shallow rapids and the deepened pools
+Swarming altogether making up the rules
+
+[Chorus]
+Flowing in a circle breaking through the stream!
+A long and endless river making up a dream!
+Count up the scores and let the points collide!
+A wave of silver swimming proudly side by side!
+Never gonna stop we keep it moving fast!
+Building up a chain that is designed to last!
+
+Flowing in a circle breaking through the stream!
+A long and endless river making up a dream!
+Count up the scores and let the points collide!
+A wave of silver swimming proudly side by side!
+Never gonna stop we keep it moving fast!
+Building up a chain that is designed to last!
+
+Flowing in a circle breaking through the stream!
+A long and endless river making up a dream!
+Count up the scores and let the points collide!
+A wave of silver swimming proudly side by side!
+Never gonna stop we keep it moving fast!
+Building up a chain that is designed to last!`,
+      },
+      {
+        num: 4,
+        code: '04',
+        title: 'Solitary Hawk (Eng Ver.)',
+        englishTitle: 'Parallel Rivers',
+        genre: 'Lo-Fi City Pop',
+        kind: 'Female Vocal',
+        keywords: ['hawk', 'solitary', 'parallel', 'rivers'],
+        ruleNote:
+          'Reflects hawk scoring rules where birds thrive in open sky without neighboring or overlapping lines of sight.',
+        linerNote:
+          'Smooth lo-fi city pop glides above quiet midnight streets, turning solitude and non-adjacent spacing into calm confidence.',
+        synthChord: [246.94, 293.66, 369.99, 440.0],
+        synthDuration: 125,
+        lyrics: `[Verse 1]
+Gliding slow above the concrete maze
+Lost within the quiet midnight haze
+Every street light paints a lonely grid
+Hiding secrets that the darkness hid
+I am watching from my silent space
+Far away from any crowded place
+Keeping distance is the art I know
+In this solitary afterglow
+
+[Chorus]
+Oh do not cross my visual line
+I claim this freedom as strictly mine
+In separate spaces we both must stay
+No intersecting on this lonely way
+Parallel rivers that never meet
+I find my peace in my own retreat
+Do not cross my solitary sight
+I am the hawk and I own the night
+
+[Verse 2]
+They are moving in the world below
+In a rhythm that I do not know
+I prefer the coldness of the peak
+Where the silence is the word I speak
+Let them scatter in their own design
+I am keeping to this path of mine
+No collision in this open air
+I am perfect floating over there
+
+[Chorus]
+Oh do not cross my visual line
+I claim this freedom as strictly mine
+In separate spaces we both must stay
+No intersecting on this lonely way
+Parallel rivers that never meet
+I find my peace in my own retreat
+Do not cross my solitary sight
+I am the hawk and I own the night
+
+[Bridge]
+(High above) where the currents blow
+(I am free) from the world below
+Solitude is not a lonely space
+It is my sanctuary, my own place
+
+[Chorus]
+Oh do not cross my visual line
+I claim this freedom as strictly mine
+In separate spaces we both must stay
+No intersecting on this lonely way
+Parallel rivers that never meet
+I find my peace in my own retreat
+Do not cross my solitary sight
+I am the hawk and I own the night
+
+[Outro]
+(The hawk owns the night)
+(Silent orbit) just me and the sky
+Far from the ground, far from the crowd
+(I am home) inside this cloud`,
+      },
+      {
+        num: 5,
+        code: '05',
+        title: "Fox's Neighbors (Eng Ver.)",
+        englishTitle: "The Fox's Grand Gathering",
+        genre: 'Big Band Swing',
+        kind: 'Female Vocal',
+        keywords: ['fox', 'neighbors', 'neighbour', 'gathering', 'grand'],
+        ruleNote:
+          'Celebrates fox scoring cards that reward surrounding the fox with distinct neighboring wildlife species.',
+        linerNote:
+          'Upbeat big band swing full of lively camaraderie where every distinct neighbor adds color and points to the clearing.',
+        synthChord: [293.66, 349.23, 440.0, 523.25],
+        synthDuration: 118,
+        lyrics: `[Verse 1]
+Check the clearing, there's a crowd coming through
+I need every color, every shade, every hue
+Got a hawk on my right, got an elk in my sight
+And the little bitty salmon's keeping it tight
+This ain't no time to be standing alone
+We're turning this forest into my zone
+Come on over, step into my space
+Let's see how many smiles we can put in this place
+
+[Chorus]
+So gather around, don't you stay outside
+Got a big old heart and it's open wide
+The more the merrier, that's my decree
+Just look at this beautiful company
+Yes, fill up the spaces, let's make a scene
+The most popular fox that you've ever seen
+No room for quiet, let the laughter ring
+Let's see what tomorrow's neighbors might bring
+
+[Verse 2]
+I see a bear climbing up that old tree
+Hey there big guy, come sit with me
+And a chipmunk with acorns, a feast to behold
+This story we're making is better than gold
+My circle is growing, it's a sight to see
+Everyone's welcome, especially to me
+Don't be shy, come and take a stand
+We're making a map with the best in the land
+
+[Chorus]
+So gather around, don't you stay outside
+Got a big old heart and it's open wide
+The more the merrier, that's my decree
+Just look at this beautiful company
+Yes, fill up the spaces, let's make a scene
+The most popular fox that you've ever seen
+No room for quiet, let the laughter ring
+Let's see what tomorrow's neighbors might bring
+
+So gather around, don't you stay outside
+Got a big old heart and it's open wide
+The more the merrier, that's my decree
+Just look at this beautiful company
+Yes, fill up the spaces, let's make a scene
+The most popular fox that you've ever seen
+No room for quiet, let the laughter ring
+Let's see what tomorrow's neighbors might bring
+
+[Outro]
+Yeah, step right up and claim your space!
+There's no better spot in the whole wide place!
+(The more the merrier!)
+We're full up and we're just getting started!
+Thank you, my friends! Goodnight!`,
+      },
+      {
+        num: 6,
+        code: '06',
+        title: 'Line of Elk (Eng Ver.)',
+        englishTitle: 'Chain Of Thunder',
+        genre: 'Heartland Rock',
+        kind: 'Male Vocal',
+        keywords: ['elk', 'line', 'chain', 'thunder'],
+        ruleNote:
+          'Channels elk herd formations stretching across the open meadow in coordinated lines or connected clusters.',
+        linerNote:
+          'Driving heartland rock with striding rhythm and male vocals echoing hooves across wide sunlit valleys.',
+        synthChord: [174.61, 220.0, 261.63, 349.23],
+        synthDuration: 122,
+        lyrics: `[Verse 1]
+The open trail is calling where the great herds run
+A million hooves are striking in the morning sun
+We move as one great river through the endless green
+The greatest march this valley has ever seen
+
+[Chorus]
+Gather in the valley for the long, long run
+We count the points until the work is done
+Gather in the valley for the long, long run
+We count the points until the work is done
+
+[Verse 2]
+They keep the line together like a sacred vow
+No looking back to where we were before and now
+A endless chain of thunder on the open plain
+We are the wild that no one ever can tame
+
+[Chorus]
+Gather in the valley for the long, long run
+We count the points until the work is done
+Gather in the valley for the long, long run
+We count the points until the work is done
+
+[Outro]
+Long, long run
+Our line is never breaking away
+Long, long run
+Into the setting of the day`,
+      },
+      {
+        num: 7,
+        code: '07',
+        title: 'One More Nature Token (Eng Ver.)',
+        englishTitle: 'The Empty Slot',
+        genre: 'Modern Pop Ballad',
+        kind: 'Vocal',
+        keywords: ['pinecone', 'nature', 'token', 'empty', 'slot', 'one more'],
+        ruleNote:
+          'Captures the dramatic tension of searching the market for just one more nature token (pinecone) to complete a crucial play.',
+        linerNote:
+          'Emotional modern pop ballad tracing the quiet ache of an unfilled spot on the board as the final turns approach.',
+        synthChord: [207.65, 261.63, 311.13, 392.0],
+        synthDuration: 140,
+        lyrics: `[Verse 1]
+Across the forest spread out on the board
+My puzzle stays broken, searching for more
+The animals settle, they've found their place
+But there's one empty slot I just can't embrace
+
+[Chorus]
+If I just had one pinecone, just one more
+It's all that I need to complete what I'm for
+I've searched through the market, but you're never there
+Waiting in silence, and drowning in prayer
+Just one single miracle, won't you come through?
+I'm shouting for help, but it's silent and blue
+
+[Verse 2]
+The bears and the foxes have gathered around
+But the piece that I'm needing is nowhere to be found
+The clock's ticking down, and the game's near the end
+My heart is burning, on you I depend
+
+[Chorus]
+If I just had one pinecone, just one more
+It's all that I need to complete what I'm for
+I've searched through the market, but you're never there
+Waiting in silence, and drowning in prayer
+Just one single miracle, won't you come through?
+I'm shouting for help, but it's silent and blue
+
+[Bridge]
+I've got almost everything, but the one thing I lack
+Is the weight of your presence, there's no turning back
+If fate is just testing my will to survive
+Please stop this heartache, keep me alive
+
+[Outro]
+In the end, you never arrived
+My forest is empty, nowhere to hide
+Just one pinecone...
+That's all that I needed...`,
+      },
+      {
+        num: 8,
+        code: '08',
+        title: 'Under the Landmarks',
+        englishTitle: 'Under the Midnight Stone',
+        genre: 'Modern Classical',
+        kind: 'Piano Solo',
+        keywords: ['landmark', 'landmarks', 'midnight', 'stone', 'piano'],
+        ruleNote:
+          'A reflective pause after crowning completed habitat corridors with monumental landmarks across the wild.',
+        linerNote:
+          'No lyrics — an expressive solo piano interlude evoking starlight over towering stone and forest landmarks.',
+        synthChord: [233.08, 293.66, 349.23, 466.16],
+        synthDuration: 110,
+        lyrics: null,
+      },
+      {
+        num: 9,
+        code: '09',
+        title: 'Outro: Final Ecosystem (Eng Ver.)',
+        englishTitle: "Doesn't Need a Name",
+        genre: 'Contemporary Indie Folk',
+        kind: 'Female Vocal',
+        keywords: ['outro', 'final', 'ecosystem', 'name', 'score'],
+        ruleNote:
+          'Final tallying and reflection on the living ecosystem built tile by tile, beyond wins or losses.',
+        linerNote:
+          'Gentle contemporary indie folk closing the English Edition with warmth, gratitude, and quiet forest stillness.',
+        synthChord: [220.0, 261.63, 329.63, 392.0],
+        synthDuration: 130,
+        lyrics: `[Verse 1]
+Across the landscape that we laid out here
+Take a quiet moment keep the forest near
+Every little piece the traces that we left
+A world that's breathing in every quiet breath
+
+[Chorus]
+Doesn't matter now who won or who lost the game
+The world we made it doesn't need a name
+In my own way I painted every view
+It's the answer that I always knew
+
+[Verse 2]
+We've been running on this road for quite a while
+Even the clumsy steps helped us walk an extra mile
+Now just close your eyes and let the silence play
+The forest speaks and washes all the stress away
+
+[Chorus]
+Doesn't matter now who won or who lost the game
+The world we made it doesn't need a name
+In my own way I painted every view
+It's the answer that I always knew
+
+[Outro]
+A world we made our own little forest
+(Resting now)`,
+      },
+    ];
+
+    // Player & Application State
+    const state = {
+      currentIndex: 0,
+      isPlaying: false,
+      playbackMode: 'none', // 'file' | 'synth' | 'none'
+      isShuffle: false,
+      repeatMode: 0, // 0: off, 1: repeat all, 2: repeat one
+      volume: 0.8,
+      isMuted: false,
+      largeLyrics: false,
+      loadedFiles: {}, // trackNum -> { file?: File, url: string, name?: string }
+      synthTimer: null,
+      synthElapsed: 0,
+      audioCtx: null,
+      synthNodes: [],
+      pendingSingleTrackNum: null,
+    };
+
+    // DOM Elements
+    const audioEl = document.getElementById('audioElement');
+    const tracklistContainer = document.getElementById('tracklistContainer');
+    const lyricsBody = document.getElementById('lyricsBody');
+    const lyricsPanelHeading = document.getElementById('lyricsPanelHeading');
+    const lyricsPanelSub = document.getElementById('lyricsPanelSub');
+
+    const nowPlayingTrackNum = document.getElementById('nowPlayingTrackNum');
+    const nowPlayingSourceBadge = document.getElementById('nowPlayingSourceBadge');
+    const nowPlayingGenre = document.getElementById('nowPlayingGenre');
+    const nowPlayingTitle = document.getElementById('nowPlayingTitle');
+    const nowPlayingRule = document.getElementById('nowPlayingRule');
+
+    const btnPlayPause = document.getElementById('btnPlayPause');
+    const iconPlay = document.getElementById('iconPlay');
+    const iconPause = document.getElementById('iconPause');
+    const btnPrev = document.getElementById('btnPrev');
+    const btnNext = document.getElementById('btnNext');
+    const btnShuffle = document.getElementById('btnShuffle');
+    const btnRepeat = document.getElementById('btnRepeat');
+    const repeatModeLabel = document.getElementById('repeatModeLabel');
+
+    const seekSlider = document.getElementById('seekSlider');
+    const currentTimeLabel = document.getElementById('currentTimeLabel');
+    const durationLabel = document.getElementById('durationLabel');
+
+    const btnMute = document.getElementById('btnMute');
+    const iconVolumeOn = document.getElementById('iconVolumeOn');
+    const iconVolumeMute = document.getElementById('iconVolumeMute');
+    const volumeSlider = document.getElementById('volumeSlider');
+    const volumeValue = document.getElementById('volumeValue');
+
+    const btnFontSize = document.getElementById('btnFontSize');
+    const fontSizeLabel = document.getElementById('fontSizeLabel');
+    const btnCopyLyrics = document.getElementById('btnCopyLyrics');
+    const copyBtnLabel = document.getElementById('copyBtnLabel');
+
+    const bulkDropzone = document.getElementById('bulkDropzone');
+    const dropOverlay = document.getElementById('dropOverlay');
+    const bulkAudioInput = document.getElementById('bulkAudioInput');
+    const multiAudioInput = document.getElementById('multiAudioInput');
+    const coverUploadInput = document.getElementById('coverUploadInput');
+    const singleTrackAudioInput = document.getElementById('singleTrackAudioInput');
+
+    const customCoverImg = document.getElementById('customCoverImg');
+    const fallbackCoverSvg = document.getElementById('fallbackCoverSvg');
+    const coverStatusText = document.getElementById('coverStatusText');
+    const loadedCountBadge = document.getElementById('loadedCountBadge');
+
+    // Toast notification helper
+    let toastTimeout = null;
+    function showToast(message) {
+      const banner = document.getElementById('toastBanner');
+      const msgEl = document.getElementById('toastMessage');
+      msgEl.textContent = message;
+      banner.classList.remove('translate-y-20', 'opacity-0', 'pointer-events-none');
+      banner.classList.add('translate-y-0', 'opacity-100');
+
+      if (toastTimeout) clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        banner.classList.remove('translate-y-0', 'opacity-100');
+        banner.classList.add('translate-y-20', 'opacity-0', 'pointer-events-none');
+      }, 3200);
+    }
+
+    // IndexedDB helpers for persisting audio files and custom cover across reloads
+    const DB_NAME = 'CascadiaAlbumPlayerDB';
+    const DB_VERSION = 1;
+    const STORE_AUDIO = 'audioFiles';
+    const STORE_META = 'albumMeta';
+    let dbInstance = null;
+
+    function openMediaDB() {
+      return new Promise((resolve) => {
+        if (dbInstance) {
+          resolve(dbInstance);
+          return;
+        }
+        if (!('indexedDB' in window)) {
+          resolve(null);
+          return;
+        }
+
+        try {
+          const req = indexedDB.open(DB_NAME, DB_VERSION);
+          req.onupgradeneeded = (event) => {
+            const db = event.target.result;
+            if (!db.objectStoreNames.contains(STORE_AUDIO)) {
+              db.createObjectStore(STORE_AUDIO, { keyPath: 'trackNum' });
+            }
+            if (!db.objectStoreNames.contains(STORE_META)) {
+              db.createObjectStore(STORE_META, { keyPath: 'key' });
+            }
+          };
+          req.onsuccess = (event) => {
+            dbInstance = event.target.result;
+            resolve(dbInstance);
+          };
+          req.onerror = () => {
+            resolve(null);
+          };
+        } catch (_) {
+          resolve(null);
+        }
+      });
+    }
+
+    async function saveAudioToDB(trackNum, file) {
+      const db = await openMediaDB();
+      if (!db || !file) return;
+      try {
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction(STORE_AUDIO, 'readwrite');
+          tx.objectStore(STORE_AUDIO).put({
+            trackNum,
+            file,
+            savedAt: Date.now(),
+          });
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+        });
+      } catch (err) {
+        console.warn('Could not save audio to IndexedDB:', err);
+      }
+    }
+
+    async function clearAudioInDB() {
+      const db = await openMediaDB();
+      if (!db) return;
+      try {
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction(STORE_AUDIO, 'readwrite');
+          tx.objectStore(STORE_AUDIO).clear();
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+        });
+      } catch (_) {}
+    }
+
+    async function saveCoverToDB(dataUrl, fileName) {
+      const db = await openMediaDB();
+      if (!db) return;
+      try {
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction(STORE_META, 'readwrite');
+          tx.objectStore(STORE_META).put({
+            key: 'customCover',
+            dataUrl,
+            fileName,
+          });
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+        });
+      } catch (err) {
+        console.warn('Could not save cover to IndexedDB:', err);
+      }
+    }
+
+    async function clearCoverInDB() {
+      const db = await openMediaDB();
+      if (!db) return;
+      try {
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction(STORE_META, 'readwrite');
+          tx.objectStore(STORE_META).delete('customCover');
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+        });
+      } catch (_) {}
+    }
+
+    async function restorePersistedMedia() {
+      const db = await openMediaDB();
+      if (!db) return;
+
+      let restoredAudioCount = 0;
+      let restoredCover = false;
+
+      try {
+        const storedTracks = await new Promise((resolve, reject) => {
+          const tx = db.transaction(STORE_AUDIO, 'readonly');
+          const req = tx.objectStore(STORE_AUDIO).getAll();
+          req.onsuccess = () => resolve(req.result || []);
+          req.onerror = () => reject(req.error);
+        });
+
+        storedTracks.forEach((item) => {
+          if (item && typeof item.trackNum === 'number' && item.file) {
+            if (state.loadedFiles[item.trackNum]?.url) {
+              URL.revokeObjectURL(state.loadedFiles[item.trackNum].url);
+            }
+            state.loadedFiles[item.trackNum] = {
+              file: item.file,
+              url: URL.createObjectURL(item.file),
+              name: item.file.name,
+            };
+            restoredAudioCount += 1;
+          }
+        });
+      } catch (err) {
+        console.warn('Failed to restore audio tracks:', err);
+      }
+
+      try {
+        const coverRecord = await new Promise((resolve, reject) => {
+          const tx = db.transaction(STORE_META, 'readonly');
+          const req = tx.objectStore(STORE_META).get('customCover');
+          req.onsuccess = () => resolve(req.result || null);
+          req.onerror = () => reject(req.error);
+        });
+
+        if (coverRecord && coverRecord.dataUrl) {
+          customCoverImg.src = coverRecord.dataUrl;
+          customCoverImg.classList.remove('hidden');
+          fallbackCoverSvg.classList.add('hidden');
+          coverStatusText.textContent = `Custom Cover: ${coverRecord.fileName || 'Saved Artwork'}`;
+          restoredCover = true;
+        }
+      } catch (err) {
+        console.warn('Failed to restore custom cover:', err);
+      }
+
+      if (restoredAudioCount > 0 || restoredCover) {
+        updateLoadedCountBadge();
+        renderTracklist();
+        const currentTrack = ALBUM_TRACKS[state.currentIndex];
+        updatePlayerHeader(currentTrack);
+
+        if (state.loadedFiles[currentTrack.num]) {
+          state.playbackMode = 'file';
+          audioEl.src = state.loadedFiles[currentTrack.num].url;
+          audioEl.load();
+          updateSourceBadge(currentTrack);
+        }
+
+        const parts = [];
+        if (restoredAudioCount > 0) parts.push(`${restoredAudioCount} audio file${restoredAudioCount > 1 ? 's' : ''}`);
+        if (restoredCover) parts.push('custom cover');
+        showToast(`Restored saved ${parts.join(' & ')} from browser storage`);
+      }
+    }
+
+    // Format seconds as M:SS
+    function formatTime(sec) {
+      if (!Number.isFinite(sec) || sec < 0) return '0:00';
+      const total = Math.floor(sec);
+      const mins = Math.floor(total / 60);
+      const secs = total % 60;
+      return `${mins}:${secs < 10 ? '0' : ''}${secs}`;
+    }
+
+    // Match an uploaded file to track number 1..9
+    function matchTrackFromFilename(filename) {
+      const clean = filename.toLowerCase().replace(/\.[^/.]+$/, '');
+
+      // 1. Check leading track number (e.g., "01...", "1 - ...", "07_...", "track 03")
+      const leadMatch = clean.match(/(?:^|[\s_\-[(])0?([1-9])(?:\b|[\s_\-.)])/);
+      if (leadMatch) {
+        const idx = parseInt(leadMatch[1], 10) - 1;
+        if (idx >= 0 && idx < ALBUM_TRACKS.length) {
+          return ALBUM_TRACKS[idx];
+        }
+      }
+
+      // 2. Check keyword / title match
+      let bestTrack = null;
+      let bestScore = 0;
+
+      for (const track of ALBUM_TRACKS) {
+        let score = 0;
+        for (const kw of track.keywords) {
+          if (clean.includes(kw.toLowerCase())) {
+            score += kw.length;
+          }
+        }
+        if (score > bestScore) {
+          bestScore = score;
+          bestTrack = track;
+        }
+      }
+
+      return bestScore > 0 ? bestTrack : null;
+    }
+
+    // Update loaded count badge
+    function updateLoadedCountBadge() {
+      const count = Object.keys(state.loadedFiles).length;
+      loadedCountBadge.textContent = `${count} / ${ALBUM_TRACKS.length} Audio Loaded`;
+      if (count === ALBUM_TRACKS.length) {
+        loadedCountBadge.className = 'text-emerald-300 font-bold';
+      } else if (count > 0) {
+        loadedCountBadge.className = 'text-pinegold-300';
+      } else {
+        loadedCountBadge.className = 'text-stone-300';
+      }
+    }
+
+    // Web Audio API Ambient Synth Preview Engine (for tracks without a local file)
+    function ensureAudioContext() {
+      if (!state.audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextClass) {
+          state.audioCtx = new AudioContextClass();
+        }
+      }
+      if (state.audioCtx && state.audioCtx.state === 'suspended') {
+        state.audioCtx.resume().catch(() => {});
+      }
+      return state.audioCtx;
+    }
+
+    function stopSynthPreview() {
+      if (state.synthTimer) {
+        clearInterval(state.synthTimer);
+        state.synthTimer = null;
+      }
+      if (state.synthNodes && state.synthNodes.length > 0) {
+        state.synthNodes.forEach((node) => {
+          try {
+            if (typeof node.stop === 'function') node.stop();
+            node.disconnect();
+          } catch (_) {
+            // Ignore already stopped nodes
+          }
+        });
+        state.synthNodes = [];
+      }
+    }
+
+    function startSynthPreview(track, startAtSeconds = 0) {
+      stopSynthPreview();
+      state.playbackMode = 'synth';
+      state.isPlaying = true;
+      state.synthElapsed = Math.min(startAtSeconds, track.synthDuration);
+
+      const ctx = ensureAudioContext();
+      if (ctx) {
+        const masterGain = ctx.createGain();
+        const effectiveVol = state.isMuted ? 0 : state.volume * 0.12;
+        masterGain.gain.setValueAtTime(0.0001, ctx.currentTime);
+        masterGain.gain.exponentialRampToValueAtTime(Math.max(0.0001, effectiveVol), ctx.currentTime + 0.6);
+        masterGain.connect(ctx.destination);
+
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(920, ctx.currentTime);
+        filter.connect(masterGain);
+
+        state.synthNodes.push(masterGain, filter);
+
+        track.synthChord.forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          osc.type = idx % 2 === 0 ? 'sine' : 'triangle';
+          osc.frequency.setValueAtTime(freq, ctx.currentTime);
+          osc.detune.setValueAtTime((idx - 1.5) * 5, ctx.currentTime);
+          osc.connect(filter);
+          osc.start();
+          state.synthNodes.push(osc);
+        });
+      }
+
+      updatePlayPauseUI();
+      updateSourceBadge(track);
+
+      state.synthTimer = setInterval(() => {
+        if (!state.isPlaying || state.playbackMode !== 'synth') return;
+        state.synthElapsed += 0.25;
+        const total = track.synthDuration;
+
+        if (state.synthElapsed >= total) {
+          handleTrackEnded();
+          return;
+        }
+
+        seekSlider.max = total;
+        seekSlider.value = state.synthElapsed;
+        currentTimeLabel.textContent = formatTime(state.synthElapsed);
+        durationLabel.textContent = formatTime(total);
+      }, 250);
+    }
+
+    function updateSynthVolume() {
+      if (state.playbackMode === 'synth' && state.audioCtx && state.synthNodes.length > 0) {
+        const masterGain = state.synthNodes[0];
+        if (masterGain && masterGain.gain) {
+          const effectiveVol = state.isMuted ? 0 : state.volume * 0.12;
+          masterGain.gain.setTargetAtTime(Math.max(0.0001, effectiveVol), state.audioCtx.currentTime, 0.08);
+        }
+      }
+    }
+
+    // Stop HTML5 audio playback cleanly
+    function stopHtmlAudio() {
+      try {
+        audioEl.pause();
+      } catch (_) {}
+    }
+
+    // Play current track (uses loaded local file if present, otherwise synth preview)
+    function playCurrentTrack(autoPlay = true) {
+      const track = ALBUM_TRACKS[state.currentIndex];
+      const loaded = state.loadedFiles[track.num];
+
+      updatePlayerHeader(track);
+      renderTracklist();
+      renderLyricsAndNotes(track);
+
+      if (loaded) {
+        stopSynthPreview();
+        state.playbackMode = 'file';
+        if (audioEl.src !== loaded.url) {
+          audioEl.src = loaded.url;
+          audioEl.load();
+        }
+        audioEl.volume = state.isMuted ? 0 : state.volume;
+        updateSourceBadge(track);
+
+        if (autoPlay) {
+          audioEl
+            .play()
+            .then(() => {
+              state.isPlaying = true;
+              updatePlayPauseUI();
+            })
+            .catch(() => {
+              state.isPlaying = false;
+              updatePlayPauseUI();
+              showToast('Click Play to start audio playback');
+            });
+        } else {
+          state.isPlaying = false;
+          updatePlayPauseUI();
+        }
+      } else {
+        stopHtmlAudio();
+        seekSlider.max = track.synthDuration;
+        seekSlider.value = state.synthElapsed;
+        currentTimeLabel.textContent = formatTime(state.synthElapsed);
+        durationLabel.textContent = formatTime(track.synthDuration);
+        updateSourceBadge(track);
+
+        if (autoPlay) {
+          startSynthPreview(track, state.synthElapsed);
+        } else {
+          state.isPlaying = false;
+          updatePlayPauseUI();
+        }
+      }
+    }
+
+    // Select a track by index without forcing play unless requested
+    function selectTrack(index, shouldPlay = false) {
+      if (index < 0 || index >= ALBUM_TRACKS.length) return;
+      stopSynthPreview();
+      state.synthElapsed = 0;
+      state.currentIndex = index;
+      playCurrentTrack(shouldPlay);
+    }
+
+    // Toggle Play / Pause
+    function togglePlayPause() {
+      const track = ALBUM_TRACKS[state.currentIndex];
+      const loaded = state.loadedFiles[track.num];
+
+      if (state.isPlaying) {
+        state.isPlaying = false;
+        if (state.playbackMode === 'file') {
+          stopHtmlAudio();
+        } else if (state.playbackMode === 'synth') {
+          stopSynthPreview();
+        }
+        updatePlayPauseUI();
+      } else {
+        if (loaded) {
+          stopSynthPreview();
+          state.playbackMode = 'file';
+          if (audioEl.src !== loaded.url) {
+            audioEl.src = loaded.url;
+            audioEl.load();
+          }
+          audioEl.volume = state.isMuted ? 0 : state.volume;
+          audioEl
+            .play()
+            .then(() => {
+              state.isPlaying = true;
+              updatePlayPauseUI();
+              updateSourceBadge(track);
+            })
+            .catch((err) => {
+              console.error('Playback error:', err);
+              showToast('Unable to play this audio file in browser.');
+            });
+        } else {
+          startSynthPreview(track, state.synthElapsed);
+          showToast('Playing gentle Synth Preview (drop your audio file anytime)');
+        }
+      }
+    }
+
+    // Compute next track index respecting Shuffle & Repeat
+    function getNextTrackIndex() {
+      if (state.isShuffle && ALBUM_TRACKS.length > 1) {
+        let next = Math.floor(Math.random() * ALBUM_TRACKS.length);
+        if (next === state.currentIndex) {
+          next = (state.currentIndex + 1) % ALBUM_TRACKS.length;
+        }
+        return next;
+      }
+      if (state.currentIndex + 1 < ALBUM_TRACKS.length) {
+        return state.currentIndex + 1;
+      }
+      if (state.repeatMode === 1) {
+        return 0;
+      }
+      return -1;
+    }
+
+    function handleTrackEnded() {
+      if (state.repeatMode === 2) {
+        state.synthElapsed = 0;
+        if (state.playbackMode === 'file') {
+          audioEl.currentTime = 0;
+          audioEl.play().catch(() => {});
+        } else {
+          startSynthPreview(ALBUM_TRACKS[state.currentIndex], 0);
+        }
+        return;
+      }
+
+      const nextIdx = getNextTrackIndex();
+      if (nextIdx !== -1) {
+        selectTrack(nextIdx, true);
+      } else {
+        state.isPlaying = false;
+        stopSynthPreview();
+        state.synthElapsed = 0;
+        seekSlider.value = 0;
+        currentTimeLabel.textContent = '0:00';
+        updatePlayPauseUI();
+      }
+    }
+
+    function playPreviousTrack() {
+      // If more than 3 seconds into song, restart current song
+      if (state.playbackMode === 'file' && audioEl.currentTime > 3) {
+        audioEl.currentTime = 0;
+        return;
+      }
+      if (state.playbackMode === 'synth' && state.synthElapsed > 3) {
+        startSynthPreview(ALBUM_TRACKS[state.currentIndex], 0);
+        return;
+      }
+
+      const prevIdx =
+        state.currentIndex - 1 >= 0 ? state.currentIndex - 1 : ALBUM_TRACKS.length - 1;
+      selectTrack(prevIdx, state.isPlaying);
+    }
+
+    function playNextTrack() {
+      const nextIdx =
+        state.currentIndex + 1 < ALBUM_TRACKS.length ? state.currentIndex + 1 : 0;
+      selectTrack(nextIdx, state.isPlaying);
+    }
+
+    // UI Synchronization Functions
+    function updatePlayPauseUI() {
+      if (state.isPlaying) {
+        iconPlay.classList.add('hidden');
+        iconPause.classList.remove('hidden');
+      } else {
+        iconPlay.classList.remove('hidden');
+        iconPause.classList.add('hidden');
+      }
+    }
+
+    function updateSourceBadge(track) {
+      const loaded = state.loadedFiles[track.num];
+      if (loaded) {
+        const displayName = loaded.name || loaded.file?.name || `${track.code}.mp3`;
+        nowPlayingSourceBadge.textContent = `Audio Ready • ${displayName}`;
+        nowPlayingSourceBadge.className =
+          'text-[11px] px-2.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/35 font-medium truncate max-w-[260px]';
+      } else if (state.playbackMode === 'synth' && state.isPlaying) {
+        nowPlayingSourceBadge.textContent = 'Synth Preview (Ambient Tone)';
+        nowPlayingSourceBadge.className =
+          'text-[11px] px-2.5 py-0.5 rounded bg-pinegold-500/20 text-pinegold-300 border border-pinegold-400/35 font-medium';
+      } else {
+        nowPlayingSourceBadge.textContent = 'Synth Preview Ready (No Local File)';
+        nowPlayingSourceBadge.className =
+          'text-[11px] px-2.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-400/30 font-medium';
+      }
+    }
+
+    function updatePlayerHeader(track) {
+      nowPlayingTrackNum.textContent = `TRACK ${track.code}`;
+      nowPlayingTitle.textContent = `${track.title} — ${track.englishTitle}`;
+      nowPlayingGenre.textContent = `${track.genre} • ${track.kind}`;
+      nowPlayingRule.textContent = track.ruleNote;
+      updateSourceBadge(track);
+    }
+
+    // Render 9-track list
+    function renderTracklist() {
+      tracklistContainer.innerHTML = '';
+
+      ALBUM_TRACKS.forEach((track, idx) => {
+        const isSelected = idx === state.currentIndex;
+        const isLoaded = Boolean(state.loadedFiles[track.num]);
+
+        const row = document.createElement('div');
+        row.className = `group px-4 sm:px-5 py-3.5 transition flex items-center justify-between gap-3 cursor-pointer ${
+          isSelected
+            ? 'bg-pinegold-500/15 border-l-4 border-l-pinegold-400'
+            : 'hover:bg-forest-850/80 border-l-4 border-l-transparent'
+        }`;
+
+        // Allow dropping an audio file directly onto this individual track row
+        let rowDragDepth = 0;
+        const activeDropClasses = [
+          'ring-2',
+          'ring-pinegold-400',
+          'bg-pinegold-500/20',
+          'border-dashed',
+        ];
+
+        row.addEventListener('dragenter', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          rowDragDepth += 1;
+          row.classList.add(...activeDropClasses);
+        });
+
+        row.addEventListener('dragover', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          if (e.dataTransfer) {
+            e.dataTransfer.dropEffect = 'copy';
+          }
+          row.classList.add(...activeDropClasses);
+        });
+
+        row.addEventListener('dragleave', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          rowDragDepth = Math.max(0, rowDragDepth - 1);
+          if (rowDragDepth === 0) {
+            row.classList.remove(...activeDropClasses);
+          }
+        });
+
+        row.addEventListener('drop', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          rowDragDepth = 0;
+          row.classList.remove(...activeDropClasses);
+
+          const droppedFiles = Array.from(e.dataTransfer?.files || []);
+          const audioFile = droppedFiles.find(
+            (f) =>
+              f.type.startsWith('audio/') ||
+              /\.(mp3|wav|ogg|m4a|flac|webm|aac|opus)$/i.test(f.name)
+          );
+
+          if (!audioFile) {
+            showToast('Drop an audio file onto this track row to attach it.');
+            return;
+          }
+
+          attachFileToSpecificTrack(track, audioFile);
+        });
+
+        row.addEventListener('click', () => {
+          if (idx === state.currentIndex) {
+            togglePlayPause();
+          } else {
+            selectTrack(idx, true);
+          }
+        });
+
+        const leftInfo = document.createElement('div');
+        leftInfo.className = 'min-w-0 flex-1 flex items-start gap-3';
+
+        const numBadge = document.createElement('span');
+        numBadge.className = `font-mono text-xs sm:text-sm font-bold pt-0.5 w-7 shrink-0 ${
+          isSelected ? 'text-pinegold-300' : 'text-stone-400 group-hover:text-pinegold-300'
+        }`;
+        numBadge.textContent = track.code;
+
+        const textCol = document.createElement('div');
+        textCol.className = 'min-w-0 flex-1';
+
+        const titleLine = document.createElement('div');
+        titleLine.className = 'flex flex-wrap items-center gap-2';
+
+        const titleEl = document.createElement('span');
+        titleEl.className = `text-sm font-semibold truncate ${
+          isSelected ? 'text-pinegold-300' : 'text-stone-100'
+        }`;
+        titleEl.textContent = track.title;
+
+        const subTitleEl = document.createElement('span');
+        subTitleEl.className = 'text-xs text-stone-400 truncate';
+        subTitleEl.textContent = `“${track.englishTitle}”`;
+
+        titleLine.appendChild(titleEl);
+        titleLine.appendChild(subTitleEl);
+
+        const metaLine = document.createElement('div');
+        metaLine.className = 'mt-1 flex flex-wrap items-center gap-1.5 text-[11px]';
+
+        const genreTag = document.createElement('span');
+        genreTag.className = 'px-2 py-0.5 rounded bg-slatewild-850 text-stone-300 border border-white/10';
+        genreTag.textContent = track.genre;
+
+        const kindTag = document.createElement('span');
+        kindTag.className =
+          track.kind === 'Instrumental' || track.kind === 'Piano Solo'
+            ? 'px-2 py-0.5 rounded bg-teal-950/80 text-teal-300 border border-teal-500/25'
+            : 'px-2 py-0.5 rounded bg-forest-800 text-pinegold-300/90 border border-pinegold-400/20';
+        kindTag.textContent = track.kind;
+
+        const statusTag = document.createElement('span');
+        if (isLoaded) {
+          statusTag.className =
+            'px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-400/30 font-medium';
+          statusTag.textContent = 'Loaded';
+        } else {
+          statusTag.className =
+            'px-2 py-0.5 rounded bg-white/5 text-stone-400 border border-white/10';
+          statusTag.textContent = 'Ready to Load';
+        }
+
+        metaLine.appendChild(genreTag);
+        metaLine.appendChild(kindTag);
+        metaLine.appendChild(statusTag);
+
+        textCol.appendChild(titleLine);
+        textCol.appendChild(metaLine);
+
+        leftInfo.appendChild(numBadge);
+        leftInfo.appendChild(textCol);
+
+        // Quick per-track file attach button
+        const attachBtn = document.createElement('button');
+        attachBtn.type = 'button';
+        attachBtn.className =
+          'px-2.5 py-1.5 rounded-lg text-[11px] font-medium bg-slatewild-850 hover:bg-pinegold-500 hover:text-forest-950 text-stone-300 border border-white/10 transition shrink-0';
+        attachBtn.textContent = isLoaded ? 'Replace' : 'Attach';
+        attachBtn.title = `Attach audio file for Track ${track.code}`;
+        attachBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          state.pendingSingleTrackNum = track.num;
+          singleTrackAudioInput.click();
+        });
+
+        row.appendChild(leftInfo);
+        row.appendChild(attachBtn);
+        tracklistContainer.appendChild(row);
+      });
+    }
+
+    // Attach an audio file directly to a specific track number (1..9)
+    function attachFileToSpecificTrack(track, file) {
+      if (!track || !file) return;
+      const targetNum = track.num;
+
+      if (state.loadedFiles[targetNum]?.url) {
+        URL.revokeObjectURL(state.loadedFiles[targetNum].url);
+      }
+      state.loadedFiles[targetNum] = {
+        file,
+        url: URL.createObjectURL(file),
+      };
+      saveAudioToDB(targetNum, file);
+
+      updateLoadedCountBadge();
+      renderTracklist();
+
+      if (ALBUM_TRACKS[state.currentIndex].num === targetNum) {
+        stopSynthPreview();
+        state.playbackMode = 'file';
+        audioEl.src = state.loadedFiles[targetNum].url;
+        audioEl.load();
+        updateSourceBadge(track);
+        if (state.isPlaying) {
+          audioEl.play().catch(() => {});
+        }
+      }
+
+      showToast(`Attached "${file.name}" to Track ${track.code}`);
+    }
+
+    // Render Lyrics & Liner Notes for selected track
+    function renderLyricsAndNotes(track) {
+      lyricsPanelHeading.textContent = `${track.title} — ${track.englishTitle}`;
+      lyricsPanelSub.textContent = `Track ${track.code} • ${track.genre} (${track.kind})`;
+
+      const textSizeClass = state.largeLyrics ? 'text-base leading-loose' : 'text-sm leading-relaxed';
+      let html = '';
+
+      // Rule & Concept Liner Note Card
+      html += `
+        <div class="rounded-xl bg-forest-950/75 border border-pinegold-400/20 p-4 space-y-1.5">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-pinegold-300">
+            Cascadia Concept &amp; Liner Notes
+          </div>
+          <p class="text-xs sm:text-sm text-stone-200">${escapeHtml(track.ruleNote)}</p>
+          <p class="text-xs text-stone-400">${escapeHtml(track.linerNote)}</p>
+        </div>
+      `;
+
+      if (track.lyrics) {
+        const blocks = track.lyrics.split(/\n\n+/);
+        html += `<div class="space-y-4 ${textSizeClass}">`;
+        blocks.forEach((block) => {
+          const lines = block.split('\n');
+          const firstLine = lines[0] || '';
+          const isSectionHeader = /^\[.*\]$/.test(firstLine.trim());
+
+          if (isSectionHeader) {
+            const restLines = lines.slice(1).join('\n');
+            html += `
+              <div class="space-y-1">
+                <div class="font-mono text-xs font-semibold text-pinegold-300 tracking-wide">${escapeHtml(firstLine)}</div>
+                <pre class="font-sans whitespace-pre-wrap text-stone-100">${escapeHtml(restLines)}</pre>
+              </div>
+            `;
+          } else {
+            html += `<pre class="font-sans whitespace-pre-wrap text-stone-100">${escapeHtml(block)}</pre>`;
+          }
+        });
+        html += `</div>`;
+      } else {
+        html += `
+          <div class="rounded-xl border border-teal-500/25 bg-teal-950/25 p-5 text-center space-y-2">
+            <div class="text-sm font-semibold text-teal-300">Instrumental Track — No Vocal Lyrics</div>
+            <p class="text-xs text-stone-300 max-w-md mx-auto">
+              This track is composed as an atmospheric piece for your Cascadia session. Read the scoring &amp; mood notes above while listening.
+            </p>
+          </div>
+        `;
+      }
+
+      lyricsBody.innerHTML = html;
+      lyricsBody.scrollTop = 0;
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // Handle bulk or multiple audio files
+    function processAudioFiles(fileList) {
+      const files = Array.from(fileList || []).filter((f) => {
+        const name = f.name.toLowerCase();
+        return (
+          f.type.startsWith('audio/') ||
+          /\.(mp3|wav|ogg|m4a|flac|webm|aac|opus)$/i.test(name)
+        );
+      });
+
+      if (files.length === 0) {
+        showToast('No supported audio files found in selection.');
+        return;
+      }
+
+      let matchedCount = 0;
+      files.forEach((file) => {
+        const matchedTrack = matchTrackFromFilename(file.name);
+        if (matchedTrack) {
+          if (state.loadedFiles[matchedTrack.num]?.url) {
+            URL.revokeObjectURL(state.loadedFiles[matchedTrack.num].url);
+          }
+          const url = URL.createObjectURL(file);
+          state.loadedFiles[matchedTrack.num] = {
+            file,
+            url,
+          };
+          saveAudioToDB(matchedTrack.num, file);
+          matchedCount += 1;
+        }
+      });
+
+      updateLoadedCountBadge();
+      renderTracklist();
+
+      const currentTrack = ALBUM_TRACKS[state.currentIndex];
+      updateSourceBadge(currentTrack);
+
+      if (matchedCount > 0) {
+        showToast(`Matched & loaded ${matchedCount} audio file${matchedCount > 1 ? 's' : ''} into the album!`);
+        // If current track just got loaded and wasn't playing a file yet, load it into audio element
+        if (state.loadedFiles[currentTrack.num] && state.playbackMode !== 'file') {
+          const wasPlaying = state.isPlaying;
+          stopSynthPreview();
+          state.playbackMode = 'file';
+          audioEl.src = state.loadedFiles[currentTrack.num].url;
+          audioEl.load();
+          if (wasPlaying) {
+            audioEl.play().catch(() => {});
+          }
+        }
+      } else {
+        // Fallback: assign sequentially starting at current track if no number/keyword matched
+        let assigned = 0;
+        files.forEach((file, i) => {
+          const targetIdx = (state.currentIndex + i) % ALBUM_TRACKS.length;
+          const targetTrack = ALBUM_TRACKS[targetIdx];
+          if (state.loadedFiles[targetTrack.num]?.url) {
+            URL.revokeObjectURL(state.loadedFiles[targetTrack.num].url);
+          }
+          state.loadedFiles[targetTrack.num] = {
+            file,
+            url: URL.createObjectURL(file),
+          };
+          saveAudioToDB(targetTrack.num, file);
+          assigned += 1;
+        });
+        updateLoadedCountBadge();
+        renderTracklist();
+        updateSourceBadge(currentTrack);
+        showToast(`Loaded ${assigned} file${assigned > 1 ? 's' : ''} in sequence.`);
+      }
+    }
+
+    // Handle custom cover artwork image upload
+    function processCoverImage(file) {
+      if (!file || !file.type.startsWith('image/')) {
+        showToast('Please choose a valid image file for the cover artwork.');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const resultUrl = e.target.result;
+        customCoverImg.src = resultUrl;
+        customCoverImg.classList.remove('hidden');
+        fallbackCoverSvg.classList.add('hidden');
+        coverStatusText.textContent = `Custom Cover: ${file.name}`;
+        saveCoverToDB(resultUrl, file.name);
+        showToast('Custom album cover artwork applied!');
+      };
+      reader.readAsDataURL(file);
+    }
+
+    // Event Listeners Setup
+    function applyVolumeState() {
+      const effective = state.isMuted ? 0 : state.volume;
+      audioEl.volume = effective;
+      volumeSlider.value = state.isMuted ? 0 : state.volume;
+      volumeValue.textContent = `${Math.round(effective * 100)}%`;
+
+      if (state.isMuted || effective === 0) {
+        iconVolumeOn.classList.add('hidden');
+        iconVolumeMute.classList.remove('hidden');
+      } else {
+        iconVolumeOn.classList.remove('hidden');
+        iconVolumeMute.classList.add('hidden');
+      }
+      updateSynthVolume();
+    }
+
+    function bindEvents() {
+      // Transport controls
+      btnPlayPause.addEventListener('click', togglePlayPause);
+      btnPrev.addEventListener('click', playPreviousTrack);
+      btnNext.addEventListener('click', playNextTrack);
+
+      btnShuffle.addEventListener('click', () => {
+        state.isShuffle = !state.isShuffle;
+        btnShuffle.classList.toggle('border-pinegold-400', state.isShuffle);
+        btnShuffle.classList.toggle('bg-pinegold-500/20', state.isShuffle);
+        btnShuffle.classList.toggle('text-pinegold-300', state.isShuffle);
+        showToast(state.isShuffle ? 'Shuffle enabled' : 'Shuffle disabled');
+      });
+
+      btnRepeat.addEventListener('click', () => {
+        state.repeatMode = (state.repeatMode + 1) % 3;
+        const labels = ['OFF', 'ALL', 'ONE'];
+        repeatModeLabel.textContent = labels[state.repeatMode];
+        btnRepeat.title = `Repeat: ${labels[state.repeatMode]}`;
+        const active = state.repeatMode > 0;
+        btnRepeat.classList.toggle('border-pinegold-400', active);
+        btnRepeat.classList.toggle('bg-pinegold-500/20', active);
+        btnRepeat.classList.toggle('text-pinegold-300', active);
+        showToast(`Repeat mode: ${labels[state.repeatMode]}`);
+      });
+
+      // Seek slider
+      seekSlider.addEventListener('input', () => {
+        const val = parseFloat(seekSlider.value);
+        if (state.playbackMode === 'file' && Number.isFinite(audioEl.duration)) {
+          audioEl.currentTime = val;
+          currentTimeLabel.textContent = formatTime(val);
+        } else {
+          state.synthElapsed = val;
+          currentTimeLabel.textContent = formatTime(val);
+        }
+      });
+
+      // Volume & Mute
+      volumeSlider.addEventListener('input', () => {
+        state.volume = parseFloat(volumeSlider.value);
+        if (state.volume > 0 && state.isMuted) {
+          state.isMuted = false;
+        }
+        applyVolumeState();
+      });
+
+      btnMute.addEventListener('click', () => {
+        state.isMuted = !state.isMuted;
+        applyVolumeState();
+      });
+
+      // HTML5 Audio events
+      audioEl.addEventListener('loadedmetadata', () => {
+        if (state.playbackMode === 'file' && Number.isFinite(audioEl.duration)) {
+          seekSlider.max = audioEl.duration;
+          durationLabel.textContent = formatTime(audioEl.duration);
+        }
+      });
+
+      audioEl.addEventListener('timeupdate', () => {
+        if (state.playbackMode === 'file' && Number.isFinite(audioEl.currentTime)) {
+          seekSlider.value = audioEl.currentTime;
+          currentTimeLabel.textContent = formatTime(audioEl.currentTime);
+          if (Number.isFinite(audioEl.duration)) {
+            durationLabel.textContent = formatTime(audioEl.duration);
+          }
+        }
+      });
+
+      audioEl.addEventListener('ended', () => {
+        if (state.playbackMode === 'file') {
+          handleTrackEnded();
+        }
+      });
+
+      // Lyrics font size & copy
+      btnFontSize.addEventListener('click', () => {
+        state.largeLyrics = !state.largeLyrics;
+        fontSizeLabel.textContent = state.largeLyrics ? 'Large' : 'Normal';
+        renderLyricsAndNotes(ALBUM_TRACKS[state.currentIndex]);
+      });
+
+      btnCopyLyrics.addEventListener('click', () => {
+        const track = ALBUM_TRACKS[state.currentIndex];
+        const textToCopy = track.lyrics
+          ? `${track.title} — ${track.englishTitle}\n\n${track.lyrics}`
+          : `${track.title} — ${track.englishTitle}\n\n${track.ruleNote}\n${track.linerNote}`;
+
+        let copied = false;
+        try {
+          const tempArea = document.createElement('textarea');
+          tempArea.value = textToCopy;
+          tempArea.setAttribute('readonly', '');
+          tempArea.style.position = 'fixed';
+          tempArea.style.left = '-9999px';
+          document.body.appendChild(tempArea);
+          tempArea.select();
+          copied = document.execCommand('copy');
+          document.body.removeChild(tempArea);
+        } catch (_) {
+          copied = false;
+        }
+
+        if (copied) {
+          copyBtnLabel.textContent = 'Copied!';
+          showToast(`Copied Track ${track.code} text to clipboard`);
+          setTimeout(() => {
+            copyBtnLabel.textContent = 'Copy Lyrics';
+          }, 1800);
+        } else {
+          showToast('Select and copy text directly from the panel.');
+        }
+      });
+
+      // File pickers & drag-and-drop
+      document.getElementById('btnLoadFiles').addEventListener('click', () => multiAudioInput.click());
+      document.getElementById('btnBulkSelect').addEventListener('click', () => multiAudioInput.click());
+      document.getElementById('btnLoadFolder').addEventListener('click', () => bulkAudioInput.click());
+      document.getElementById('btnChangeCover').addEventListener('click', () => coverUploadInput.click());
+
+      multiAudioInput.addEventListener('change', (e) => {
+        processAudioFiles(e.target.files);
+        e.target.value = '';
+      });
+
+      bulkAudioInput.addEventListener('change', (e) => {
+        processAudioFiles(e.target.files);
+        e.target.value = '';
+      });
+
+      coverUploadInput.addEventListener('change', (e) => {
+        if (e.target.files && e.target.files[0]) {
+          processCoverImage(e.target.files[0]);
+        }
+        e.target.value = '';
+      });
+
+      singleTrackAudioInput.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        const targetNum = state.pendingSingleTrackNum;
+        state.pendingSingleTrackNum = null;
+        e.target.value = '';
+
+        if (!file || !targetNum) return;
+        const track = ALBUM_TRACKS.find((t) => t.num === targetNum);
+        if (!track) return;
+
+        attachFileToSpecificTrack(track, file);
+      });
+
+      // Reset media
+      document.getElementById('btnResetAll').addEventListener('click', () => {
+        stopSynthPreview();
+        stopHtmlAudio();
+        state.isPlaying = false;
+        state.playbackMode = 'none';
+        state.synthElapsed = 0;
+        audioEl.removeAttribute('src');
+
+        Object.values(state.loadedFiles).forEach((entry) => {
+          if (entry?.url) URL.revokeObjectURL(entry.url);
+        });
+        state.loadedFiles = {};
+        clearAudioInDB();
+        clearCoverInDB();
+
+        customCoverImg.src = '';
+        customCoverImg.classList.add('hidden');
+        fallbackCoverSvg.classList.remove('hidden');
+        coverStatusText.textContent = 'Default Pacific Northwest Artwork Active';
+
+        seekSlider.value = 0;
+        currentTimeLabel.textContent = '0:00';
+        durationLabel.textContent = '0:00';
+
+        updatePlayPauseUI();
+        updateLoadedCountBadge();
+        renderTracklist();
+        updatePlayerHeader(ALBUM_TRACKS[state.currentIndex]);
+        showToast('Reset loaded audio files and custom cover.');
+      });
+
+      // Drag & Drop onto Bulk Dropzone
+      let dragCounter = 0;
+      bulkDropzone.addEventListener('dragenter', (e) => {
+        e.preventDefault();
+        dragCounter += 1;
+        dropOverlay.classList.remove('hidden');
+        dropOverlay.classList.add('flex');
+      });
+
+      bulkDropzone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+      });
+
+      bulkDropzone.addEventListener('dragleave', (e) => {
+        e.preventDefault();
+        dragCounter = Math.max(0, dragCounter - 1);
+        if (dragCounter === 0) {
+          dropOverlay.classList.add('hidden');
+          dropOverlay.classList.remove('flex');
+        }
+      });
+
+      bulkDropzone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dragCounter = 0;
+        dropOverlay.classList.add('hidden');
+        dropOverlay.classList.remove('flex');
+
+        const items = e.dataTransfer?.files;
+        if (!items || items.length === 0) return;
+
+        // Check if an image file was dropped alongside or alone
+        const imageFile = Array.from(items).find((f) => f.type.startsWith('image/'));
+        const audioFiles = Array.from(items).filter(
+          (f) => f.type.startsWith('audio/') || /\.(mp3|wav|ogg|m4a|flac|webm|aac|opus)$/i.test(f.name)
+        );
+
+        if (imageFile && audioFiles.length === 0) {
+          processCoverImage(imageFile);
+        } else {
+          if (imageFile) processCoverImage(imageFile);
+          if (audioFiles.length > 0) processAudioFiles(audioFiles);
+        }
+      });
+    }
+
+    // Initialize App on DOM Ready
+    async function loadHostedAssets() {
+      // Automatically detect hosted cover image (./cover.png, ./cover.jpg, ./cover.webp)
+      const coverCandidates = ['./cover.png', './cover.jpg', './cover.webp'];
+      for (const coverUrl of coverCandidates) {
+        try {
+          const res = await fetch(coverUrl, { method: 'HEAD' });
+          if (res.ok && customCoverImg.classList.contains('hidden')) {
+            customCoverImg.src = coverUrl;
+            customCoverImg.classList.remove('hidden');
+            fallbackCoverSvg.classList.add('hidden');
+            coverStatusText.textContent = 'Album Cover Artwork Loaded';
+            break;
+          }
+        } catch (_) {}
+      }
+
+      // Automatically detect hosted audio tracks (./audio/01.mp3 .. ./audio/09.mp3 or ./01.mp3 .. ./09.mp3)
+      let hostedCount = 0;
+      await Promise.all(
+        ALBUM_TRACKS.map(async (track) => {
+          if (state.loadedFiles[track.num]) return;
+          const candidates = [
+            `./audio/${track.code}.mp3`,
+            `./audio/${track.code}.wav`,
+            `./audio/${track.code}.m4a`,
+            `./${track.code}.mp3`,
+          ];
+          for (const audioUrl of candidates) {
+            try {
+              const res = await fetch(audioUrl, { method: 'HEAD' });
+              if (res.ok) {
+                state.loadedFiles[track.num] = {
+                  url: audioUrl,
+                  name: `${track.code}.mp3`,
+                };
+                hostedCount += 1;
+                break;
+              }
+            } catch (_) {}
+          }
+        })
+      );
+
+      if (hostedCount > 0) {
+        updateLoadedCountBadge();
+        renderTracklist();
+        const currentTrack = ALBUM_TRACKS[state.currentIndex];
+        updatePlayerHeader(currentTrack);
+        if (state.loadedFiles[currentTrack.num]) {
+          state.playbackMode = 'file';
+          audioEl.src = state.loadedFiles[currentTrack.num].url;
+          audioEl.load();
+          updateSourceBadge(currentTrack);
+        }
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', async () => {
+      applyVolumeState();
+      updateLoadedCountBadge();
+      updatePlayerHeader(ALBUM_TRACKS[0]);
+      renderTracklist();
+      renderLyricsAndNotes(ALBUM_TRACKS[0]);
+      bindEvents();
+      await restorePersistedMedia();
+      await loadHostedAssets();
+    });
+  </script>
+</body>
+</html>
