@@ -3,6 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="CASCADIA" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#07100c" />
   <title>CASCADIA — 1st Album (English Edition) Web Player</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -1437,639 +1442,50 @@ A world we made our own little forest
         nowPlayingArtBox.innerHTML = getTrackSvgArtwork(track.num);
       }
 
+      // Keep mobile lockscreen / notification artwork synchronized
+      updateMediaSessionMetadata(track);
+
       // 2. Update toggle pill state
       if (state.artworkViewMode === 'track') {
         btnViewTrackArt.className = 'px-2.5 py-1 rounded-md bg-pinegold-500 text-forest-950 font-semibold transition';
         btnViewAlbumArt.className = 'px-2.5 py-1 rounded-md text-stone-300 hover:text-pinegold-300 transition';
+        artworkCornerBadge.textContent = `TRACK ${track.code} ART`;
       } else {
         btnViewAlbumArt.className = 'px-2.5 py-1 rounded-md bg-pinegold-500 text-forest-950 font-semibold transition';
         btnViewTrackArt.className = 'px-2.5 py-1 rounded-md text-stone-300 hover:text-pinegold-300 transition';
+        artworkCornerBadge.textContent = 'ALBUM COVER';
       }
 
-      // 3. Update main square cover panel (keep video mounted for uninterrupted audio)
+      // Reset all visual layers
+      audioEl.classList.add('opacity-0', 'pointer-events-none');
       customCoverImg.classList.add('hidden');
       trackCoverImg.classList.add('hidden');
       trackCoverSvgContainer.classList.add('hidden');
       fallbackCoverSvg.classList.add('hidden');
-      audioEl.classList.add('opacity-0', 'pointer-events-none');
-      audioEl.classList.remove('opacity-100', 'z-10');
 
-      if (state.artworkViewMode === 'track') {
-        artworkCornerBadge.textContent = hasLiveMp4 ? `TRACK ${track.code} MP4` : `TRACK ${track.code} ART`;
-        const hasManualTrackCover = Boolean(trackCover && trackCover.url && !trackCover.fromVideo);
-
-        if (hasManualTrackCover) {
-          trackCoverImg.src = trackCover.url;
-          trackCoverImg.classList.remove('hidden');
-          coverStatusText.textContent = `Track ${track.code} Cover: ${trackCover.name || 'Custom Artwork'}`;
-        } else if (hasLiveMp4) {
-          // Show the live MP4's embedded cover artwork directly
-          audioEl.classList.remove('opacity-0', 'pointer-events-none');
-          audioEl.classList.add('opacity-100', 'z-10');
-          coverStatusText.textContent = `Track ${track.code} MP4 Embedded Cover • ${loadedMedia.name || track.englishTitle}`;
-        } else if (trackCover && trackCover.url) {
-          trackCoverImg.src = trackCover.url;
-          trackCoverImg.classList.remove('hidden');
-          coverStatusText.textContent = `Track ${track.code} Cover: ${trackCover.name || 'Custom Artwork'}`;
-        } else {
-          trackCoverSvgContainer.innerHTML = getTrackSvgArtwork(track.num);
-          trackCoverSvgContainer.classList.remove('hidden');
-          coverStatusText.textContent = `Track ${track.code} Thematic Cover • ${track.englishTitle}`;
-        }
-      } else {
-        artworkCornerBadge.textContent = 'ALBUM COVER';
+      if (state.artworkViewMode === 'album') {
         if (state.hasCustomAlbumCover && customCoverImg.src) {
           customCoverImg.classList.remove('hidden');
-          coverStatusText.textContent = `Album Cover: ${state.albumCoverName || 'Custom Artwork'}`;
+          coverStatusText.textContent = state.albumCoverName || 'Album Cover Active';
         } else {
           fallbackCoverSvg.classList.remove('hidden');
-          coverStatusText.textContent = 'Default Pacific Northwest Album Artwork Active';
-        }
-      }
-    }
-
-    // Toast notification helper
-    let toastTimeout = null;
-    function showToast(message) {
-      const banner = document.getElementById('toastBanner');
-      const msgEl = document.getElementById('toastMessage');
-      msgEl.textContent = message;
-      banner.classList.remove('translate-y-20', 'opacity-0', 'pointer-events-none');
-      banner.classList.add('translate-y-0', 'opacity-100');
-
-      if (toastTimeout) clearTimeout(toastTimeout);
-      toastTimeout = setTimeout(() => {
-        banner.classList.remove('translate-y-0', 'opacity-100');
-        banner.classList.add('translate-y-20', 'opacity-0', 'pointer-events-none');
-      }, 3200);
-    }
-
-    // IndexedDB helpers for persisting audio files and custom cover across reloads
-    const DB_NAME = 'CascadiaAlbumPlayerDB';
-    const DB_VERSION = 1;
-    const STORE_AUDIO = 'audioFiles';
-    const STORE_META = 'albumMeta';
-    let dbInstance = null;
-
-    function openMediaDB() {
-      return new Promise((resolve) => {
-        if (dbInstance) {
-          resolve(dbInstance);
-          return;
-        }
-        if (!('indexedDB' in window)) {
-          resolve(null);
-          return;
-        }
-
-        try {
-          const req = indexedDB.open(DB_NAME, DB_VERSION);
-          req.onupgradeneeded = (event) => {
-            const db = event.target.result;
-            if (!db.objectStoreNames.contains(STORE_AUDIO)) {
-              db.createObjectStore(STORE_AUDIO, { keyPath: 'trackNum' });
-            }
-            if (!db.objectStoreNames.contains(STORE_META)) {
-              db.createObjectStore(STORE_META, { keyPath: 'key' });
-            }
-          };
-          req.onsuccess = (event) => {
-            dbInstance = event.target.result;
-            resolve(dbInstance);
-          };
-          req.onerror = () => {
-            resolve(null);
-          };
-        } catch (_) {
-          resolve(null);
-        }
-      });
-    }
-
-    async function saveAudioToDB(trackNum, file) {
-      const db = await openMediaDB();
-      if (!db || !file) return;
-      try {
-        await new Promise((resolve, reject) => {
-          const tx = db.transaction(STORE_AUDIO, 'readwrite');
-          tx.objectStore(STORE_AUDIO).put({
-            trackNum,
-            file,
-            savedAt: Date.now(),
-          });
-          tx.oncomplete = () => resolve();
-          tx.onerror = () => reject(tx.error);
-        });
-      } catch (err) {
-        console.warn('Could not save audio to IndexedDB:', err);
-      }
-    }
-
-    async function clearAudioInDB() {
-      const db = await openMediaDB();
-      if (!db) return;
-      try {
-        await new Promise((resolve, reject) => {
-          const tx = db.transaction(STORE_AUDIO, 'readwrite');
-          tx.objectStore(STORE_AUDIO).clear();
-          tx.oncomplete = () => resolve();
-          tx.onerror = () => reject(tx.error);
-        });
-      } catch (_) {}
-    }
-
-    async function saveCoverToDB(dataUrl, fileName) {
-      const db = await openMediaDB();
-      if (!db) return;
-      try {
-        await new Promise((resolve, reject) => {
-          const tx = db.transaction(STORE_META, 'readwrite');
-          tx.objectStore(STORE_META).put({
-            key: 'customCover',
-            dataUrl,
-            fileName,
-          });
-          tx.oncomplete = () => resolve();
-          tx.onerror = () => reject(tx.error);
-        });
-      } catch (err) {
-        console.warn('Could not save cover to IndexedDB:', err);
-      }
-    }
-
-    async function clearCoverInDB() {
-      const db = await openMediaDB();
-      if (!db) return;
-      try {
-        await new Promise((resolve, reject) => {
-          const tx = db.transaction(STORE_META, 'readwrite');
-          const store = tx.objectStore(STORE_META);
-          store.delete('customCover');
-          for (let i = 1; i <= ALBUM_TRACKS.length; i += 1) {
-            store.delete(`trackCover_${i}`);
-          }
-          tx.oncomplete = () => resolve();
-          tx.onerror = () => reject(tx.error);
-        });
-      } catch (_) {}
-    }
-
-    async function saveTrackCoverToDB(trackNum, dataUrl, fileName) {
-      const db = await openMediaDB();
-      if (!db) return;
-      try {
-        await new Promise((resolve, reject) => {
-          const tx = db.transaction(STORE_META, 'readwrite');
-          tx.objectStore(STORE_META).put({
-            key: `trackCover_${trackNum}`,
-            dataUrl,
-            fileName,
-          });
-          tx.oncomplete = () => resolve();
-          tx.onerror = () => reject(tx.error);
-        });
-      } catch (err) {
-        console.warn('Could not save track cover to IndexedDB:', err);
-      }
-    }
-
-    async function restorePersistedMedia() {
-      const db = await openMediaDB();
-      if (!db) return;
-
-      let restoredAudioCount = 0;
-      let restoredCover = false;
-
-      // 1. Restore saved audio / MP4 files
-      try {
-        const audioRecords = await new Promise((resolve, reject) => {
-          const tx = db.transaction(STORE_AUDIO, 'readonly');
-          const req = tx.objectStore(STORE_AUDIO).getAll();
-          req.onsuccess = () => resolve(req.result || []);
-          req.onerror = () => reject(req.error);
-        });
-
-        audioRecords.forEach((record) => {
-          if (!record || !record.file || !record.trackNum) return;
-          const url = URL.createObjectURL(record.file);
-          const isVideo = isVideoMediaFile(record.file);
-          state.loadedFiles[record.trackNum] = {
-            file: record.file,
-            url,
-            name: record.file.name,
-            isVideo,
-          };
-          restoredAudioCount += 1;
-          if (isVideo) {
-            extractMp4Thumbnail(record.trackNum, url, record.file.name);
-          }
-        });
-      } catch (err) {
-        console.warn('Failed to restore saved media files:', err);
-      }
-
-      // 2. Restore saved custom album & track cover images
-      try {
-        const metaRecords = await new Promise((resolve, reject) => {
-          const tx = db.transaction(STORE_META, 'readonly');
-          const req = tx.objectStore(STORE_META).getAll();
-          req.onsuccess = () => resolve(req.result || []);
-          req.onerror = () => reject(req.error);
-        });
-
-        metaRecords.forEach((record) => {
-          if (!record || !record.dataUrl) return;
-          if (record.key === 'customCover') {
-            customCoverImg.src = record.dataUrl;
-            state.hasCustomAlbumCover = true;
-            state.albumCoverName = record.fileName || 'Saved Artwork';
-            restoredCover = true;
-          } else if (record.key && record.key.startsWith('trackCover_')) {
-            const num = parseInt(record.key.replace('trackCover_', ''), 10);
-            if (!Number.isNaN(num)) {
-              state.trackCovers[num] = {
-                url: record.dataUrl,
-                name: record.fileName || `Track ${num} Cover`,
-                fromVideo: false,
-              };
-              restoredCover = true;
-            }
-          }
-        });
-      } catch (err) {
-        console.warn('Failed to restore custom covers:', err);
-      }
-
-      if (restoredAudioCount > 0 || restoredCover) {
-        updateLoadedCountBadge();
-        renderTracklist();
-        const currentTrack = ALBUM_TRACKS[state.currentIndex];
-        updatePlayerHeader(currentTrack);
-
-        if (state.loadedFiles[currentTrack.num]) {
-          state.playbackMode = 'file';
-          audioEl.src = state.loadedFiles[currentTrack.num].url;
-          audioEl.load();
-          updateSourceBadge(currentTrack);
-        }
-
-        renderActiveArtwork();
-
-        const parts = [];
-        if (restoredAudioCount > 0) parts.push(`${restoredAudioCount} media file${restoredAudioCount > 1 ? 's' : ''}`);
-        if (restoredCover) parts.push('custom cover');
-        showToast(`Restored saved ${parts.join(' & ')} from browser storage`);
-      }
-    }
-
-    // Format seconds as M:SS
-    function formatTime(sec) {
-      if (!Number.isFinite(sec) || sec < 0) return '0:00';
-      const total = Math.floor(sec);
-      const mins = Math.floor(total / 60);
-      const secs = total % 60;
-      return `${mins}:${secs < 10 ? '0' : ''}${secs}`;
-    }
-
-    // Match an uploaded file to track number 1..9
-    function matchTrackFromFilename(filename) {
-      const clean = filename.toLowerCase().replace(/\.[^/.]+$/, '');
-
-      // 1. Check leading track number (e.g., "01...", "1 - ...", "07_...", "track 03")
-      const leadMatch = clean.match(/(?:^|[\s_\-[(])0?([1-9])(?:\b|[\s_\-.)])/);
-      if (leadMatch) {
-        const idx = parseInt(leadMatch[1], 10) - 1;
-        if (idx >= 0 && idx < ALBUM_TRACKS.length) {
-          return ALBUM_TRACKS[idx];
-        }
-      }
-
-      // 2. Check keyword / title match
-      let bestTrack = null;
-      let bestScore = 0;
-
-      for (const track of ALBUM_TRACKS) {
-        let score = 0;
-        for (const kw of track.keywords) {
-          if (clean.includes(kw.toLowerCase())) {
-            score += kw.length;
-          }
-        }
-        if (score > bestScore) {
-          bestScore = score;
-          bestTrack = track;
-        }
-      }
-
-      return bestScore > 0 ? bestTrack : null;
-    }
-
-    // Update loaded count badge
-    function updateLoadedCountBadge() {
-      const count = Object.keys(state.loadedFiles).length;
-      loadedCountBadge.textContent = `${count} / ${ALBUM_TRACKS.length} Audio Loaded`;
-      if (count === ALBUM_TRACKS.length) {
-        loadedCountBadge.className = 'text-emerald-300 font-bold';
-      } else if (count > 0) {
-        loadedCountBadge.className = 'text-pinegold-300';
-      } else {
-        loadedCountBadge.className = 'text-stone-300';
-      }
-    }
-
-    // Web Audio API Ambient Synth Preview Engine (for tracks without a local file)
-    function ensureAudioContext() {
-      if (!state.audioCtx) {
-        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-        if (AudioContextClass) {
-          state.audioCtx = new AudioContextClass();
-        }
-      }
-      if (state.audioCtx && state.audioCtx.state === 'suspended') {
-        state.audioCtx.resume().catch(() => {});
-      }
-      return state.audioCtx;
-    }
-
-    function stopSynthPreview() {
-      if (state.synthTimer) {
-        clearInterval(state.synthTimer);
-        state.synthTimer = null;
-      }
-      if (state.synthNodes && state.synthNodes.length > 0) {
-        state.synthNodes.forEach((node) => {
-          try {
-            if (typeof node.stop === 'function') node.stop();
-            node.disconnect();
-          } catch (_) {
-            // Ignore already stopped nodes
-          }
-        });
-        state.synthNodes = [];
-      }
-    }
-
-    function startSynthPreview(track, startAtSeconds = 0) {
-      stopSynthPreview();
-      state.playbackMode = 'synth';
-      state.isPlaying = true;
-      state.synthElapsed = Math.min(startAtSeconds, track.synthDuration);
-
-      const ctx = ensureAudioContext();
-      if (ctx) {
-        const masterGain = ctx.createGain();
-        const effectiveVol = state.isMuted ? 0 : state.volume * 0.12;
-        masterGain.gain.setValueAtTime(0.0001, ctx.currentTime);
-        masterGain.gain.exponentialRampToValueAtTime(Math.max(0.0001, effectiveVol), ctx.currentTime + 0.6);
-        masterGain.connect(ctx.destination);
-
-        const filter = ctx.createBiquadFilter();
-        filter.type = 'lowpass';
-        filter.frequency.setValueAtTime(920, ctx.currentTime);
-        filter.connect(masterGain);
-
-        state.synthNodes.push(masterGain, filter);
-
-        track.synthChord.forEach((freq, idx) => {
-          const osc = ctx.createOscillator();
-          osc.type = idx % 2 === 0 ? 'sine' : 'triangle';
-          osc.frequency.setValueAtTime(freq, ctx.currentTime);
-          osc.detune.setValueAtTime((idx - 1.5) * 5, ctx.currentTime);
-          osc.connect(filter);
-          osc.start();
-          state.synthNodes.push(osc);
-        });
-      }
-
-      updatePlayPauseUI();
-      updateSourceBadge(track);
-
-      state.synthTimer = setInterval(() => {
-        if (!state.isPlaying || state.playbackMode !== 'synth') return;
-        state.synthElapsed += 0.25;
-        const total = track.synthDuration;
-
-        if (state.synthElapsed >= total) {
-          handleTrackEnded();
-          return;
-        }
-
-        seekSlider.max = total;
-        seekSlider.value = state.synthElapsed;
-        currentTimeLabel.textContent = formatTime(state.synthElapsed);
-        durationLabel.textContent = formatTime(total);
-      }, 250);
-    }
-
-    function updateSynthVolume() {
-      if (state.playbackMode === 'synth' && state.audioCtx && state.synthNodes.length > 0) {
-        const masterGain = state.synthNodes[0];
-        if (masterGain && masterGain.gain) {
-          const effectiveVol = state.isMuted ? 0 : state.volume * 0.12;
-          masterGain.gain.setTargetAtTime(Math.max(0.0001, effectiveVol), state.audioCtx.currentTime, 0.08);
-        }
-      }
-    }
-
-    // Stop HTML5 audio playback cleanly
-    function stopHtmlAudio() {
-      try {
-        audioEl.pause();
-      } catch (_) {}
-    }
-
-    // Play current track (uses loaded local file if present, otherwise synth preview)
-    function playCurrentTrack(autoPlay = true) {
-      const track = ALBUM_TRACKS[state.currentIndex];
-      const loaded = state.loadedFiles[track.num];
-
-      updatePlayerHeader(track);
-      renderTracklist();
-      renderLyricsAndNotes(track);
-
-      if (loaded) {
-        stopSynthPreview();
-        state.playbackMode = 'file';
-        if (audioEl.src !== loaded.url) {
-          audioEl.src = loaded.url;
-          audioEl.load();
-        }
-        audioEl.volume = state.isMuted ? 0 : state.volume;
-        updateSourceBadge(track);
-
-        if (autoPlay) {
-          audioEl
-            .play()
-            .then(() => {
-              state.isPlaying = true;
-              updatePlayPauseUI();
-            })
-            .catch(() => {
-              state.isPlaying = false;
-              updatePlayPauseUI();
-              showToast('Click Play to start audio playback');
-            });
-        } else {
-          state.isPlaying = false;
-          updatePlayPauseUI();
-        }
-      } else {
-        stopHtmlAudio();
-        seekSlider.max = track.synthDuration;
-        seekSlider.value = state.synthElapsed;
-        currentTimeLabel.textContent = formatTime(state.synthElapsed);
-        durationLabel.textContent = formatTime(track.synthDuration);
-        updateSourceBadge(track);
-
-        if (autoPlay) {
-          startSynthPreview(track, state.synthElapsed);
-        } else {
-          state.isPlaying = false;
-          updatePlayPauseUI();
-        }
-      }
-    }
-
-    // Select a track by index without forcing play unless requested
-    function selectTrack(index, shouldPlay = false) {
-      if (index < 0 || index >= ALBUM_TRACKS.length) return;
-      stopSynthPreview();
-      state.synthElapsed = 0;
-      state.currentIndex = index;
-      playCurrentTrack(shouldPlay);
-    }
-
-    // Toggle Play / Pause
-    function togglePlayPause() {
-      const track = ALBUM_TRACKS[state.currentIndex];
-      const loaded = state.loadedFiles[track.num];
-
-      if (state.isPlaying) {
-        state.isPlaying = false;
-        if (state.playbackMode === 'file') {
-          stopHtmlAudio();
-        } else if (state.playbackMode === 'synth') {
-          stopSynthPreview();
-        }
-        updatePlayPauseUI();
-      } else {
-        if (loaded) {
-          stopSynthPreview();
-          state.playbackMode = 'file';
-          if (audioEl.src !== loaded.url) {
-            audioEl.src = loaded.url;
-            audioEl.load();
-          }
-          audioEl.volume = state.isMuted ? 0 : state.volume;
-          audioEl
-            .play()
-            .then(() => {
-              state.isPlaying = true;
-              updatePlayPauseUI();
-              updateSourceBadge(track);
-            })
-            .catch((err) => {
-              console.error('Playback error:', err);
-              showToast('Unable to play this audio file in browser.');
-            });
-        } else {
-          startSynthPreview(track, state.synthElapsed);
-          showToast('Playing gentle Synth Preview (drop your audio file anytime)');
-        }
-      }
-    }
-
-    // Compute next track index respecting Shuffle & Repeat
-    function getNextTrackIndex() {
-      if (state.isShuffle && ALBUM_TRACKS.length > 1) {
-        let next = Math.floor(Math.random() * ALBUM_TRACKS.length);
-        if (next === state.currentIndex) {
-          next = (state.currentIndex + 1) % ALBUM_TRACKS.length;
-        }
-        return next;
-      }
-      if (state.currentIndex + 1 < ALBUM_TRACKS.length) {
-        return state.currentIndex + 1;
-      }
-      if (state.repeatMode === 1) {
-        return 0;
-      }
-      return -1;
-    }
-
-    function handleTrackEnded() {
-      if (state.repeatMode === 2) {
-        state.synthElapsed = 0;
-        if (state.playbackMode === 'file') {
-          audioEl.currentTime = 0;
-          audioEl.play().catch(() => {});
-        } else {
-          startSynthPreview(ALBUM_TRACKS[state.currentIndex], 0);
+          coverStatusText.textContent = 'Cascadia Wilderness Cover';
         }
         return;
       }
 
-      const nextIdx = getNextTrackIndex();
-      if (nextIdx !== -1) {
-        selectTrack(nextIdx, true);
+      // Track Art View Mode
+      if (hasLiveMp4 && state.playbackMode === 'file') {
+        audioEl.classList.remove('opacity-0');
+        coverStatusText.textContent = `Playing MP4 Cover • Track ${track.code}`;
+      } else if (trackCover && trackCover.url) {
+        trackCoverImg.src = trackCover.url;
+        trackCoverImg.classList.remove('hidden');
+        coverStatusText.textContent = trackCover.name || `Track ${track.code} Cover`;
       } else {
-        state.isPlaying = false;
-        stopSynthPreview();
-        state.synthElapsed = 0;
-        seekSlider.value = 0;
-        currentTimeLabel.textContent = '0:00';
-        updatePlayPauseUI();
-      }
-    }
-
-    function playPreviousTrack() {
-      // If more than 3 seconds into song, restart current song
-      if (state.playbackMode === 'file' && audioEl.currentTime > 3) {
-        audioEl.currentTime = 0;
-        return;
-      }
-      if (state.playbackMode === 'synth' && state.synthElapsed > 3) {
-        startSynthPreview(ALBUM_TRACKS[state.currentIndex], 0);
-        return;
-      }
-
-      const prevIdx =
-        state.currentIndex - 1 >= 0 ? state.currentIndex - 1 : ALBUM_TRACKS.length - 1;
-      selectTrack(prevIdx, state.isPlaying);
-    }
-
-    function playNextTrack() {
-      const nextIdx =
-        state.currentIndex + 1 < ALBUM_TRACKS.length ? state.currentIndex + 1 : 0;
-      selectTrack(nextIdx, state.isPlaying);
-    }
-
-    // UI Synchronization Functions
-    function updatePlayPauseUI() {
-      if (state.isPlaying) {
-        iconPlay.classList.add('hidden');
-        iconPause.classList.remove('hidden');
-      } else {
-        iconPlay.classList.remove('hidden');
-        iconPause.classList.add('hidden');
-      }
-    }
-
-    function updateSourceBadge(track) {
-      const loaded = state.loadedFiles[track.num];
-      if (loaded) {
-        const displayName = loaded.name || loaded.file?.name || `${track.code}.mp3`;
-        nowPlayingSourceBadge.textContent = `Audio Ready • ${displayName}`;
-        nowPlayingSourceBadge.className =
-          'text-[11px] px-2.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/35 font-medium truncate max-w-[260px]';
-      } else if (state.playbackMode === 'synth' && state.isPlaying) {
-        nowPlayingSourceBadge.textContent = 'Synth Preview (Ambient Tone)';
-        nowPlayingSourceBadge.className =
-          'text-[11px] px-2.5 py-0.5 rounded bg-pinegold-500/20 text-pinegold-300 border border-pinegold-400/35 font-medium';
-      } else {
-        nowPlayingSourceBadge.textContent = 'Synth Preview Ready (No Local File)';
-        nowPlayingSourceBadge.className =
-          'text-[11px] px-2.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-400/30 font-medium';
+        trackCoverSvgContainer.innerHTML = getTrackSvgArtwork(track.num);
+        trackCoverSvgContainer.classList.remove('hidden');
+        coverStatusText.textContent = `Track ${track.code} Artwork Active`;
       }
     }
 
@@ -2080,277 +1496,256 @@ A world we made our own little forest
       nowPlayingRule.textContent = track.ruleNote;
       updateSourceBadge(track);
       renderActiveArtwork();
+      updateMediaSessionMetadata(track);
     }
 
-    // Render 9-track list
+    // Mobile Lockscreen & Notification Controls (Media Session API)
+    function updateMediaSessionMetadata(track) {
+      if (!('mediaSession' in navigator) || !track) return;
+
+      const trackCover = state.trackCovers[track.num];
+      const artwork = [];
+
+      if (trackCover && trackCover.url) {
+        artwork.push({ src: trackCover.url, sizes: '512x512', type: 'image/jpeg' });
+      } else if (state.hasCustomAlbumCover && customCoverImg.src) {
+        artwork.push({ src: customCoverImg.src, sizes: '512x512', type: 'image/png' });
+      } else {
+        const svgStr = getTrackSvgArtwork(track.num);
+        const svgDataUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgStr);
+        artwork.push({ src: svgDataUrl, sizes: '512x512', type: 'image/svg+xml' });
+      }
+
+      try {
+        navigator.mediaSession.metadata = new MediaMetadata({
+          title: `${track.code}. ${track.title} (${track.englishTitle})`,
+          artist: 'CASCADIA — 1st Album (English Edition)',
+          album: 'CASCADIA Tabletop Soundtrack',
+          artwork,
+        });
+      } catch (_) {}
+    }
+
+    function updateMediaSessionPositionState() {
+      if (!('mediaSession' in navigator) || typeof navigator.mediaSession.setPositionState !== 'function') {
+        return;
+      }
+      try {
+        if (state.playbackMode === 'file' && Number.isFinite(audioEl.duration) && audioEl.duration > 0) {
+          navigator.mediaSession.setPositionState({
+            duration: audioEl.duration,
+            playbackRate: audioEl.playbackRate || 1,
+            position: Math.min(audioEl.currentTime || 0, audioEl.duration),
+          });
+        } else if (state.playbackMode === 'synth') {
+          const track = ALBUM_TRACKS[state.currentIndex];
+          navigator.mediaSession.setPositionState({
+            duration: track.synthDuration,
+            playbackRate: 1,
+            position: Math.min(state.synthElapsed || 0, track.synthDuration),
+          });
+        }
+      } catch (_) {}
+    }
+
+    function setupMediaSessionHandlers() {
+      if (!('mediaSession' in navigator)) return;
+
+      const actionHandlers = [
+        ['play', () => { if (!state.isPlaying) togglePlayPause(); }],
+        ['pause', () => { if (state.isPlaying) togglePlayPause(); }],
+        ['previoustrack', () => playPreviousTrack()],
+        ['nexttrack', () => playNextTrack()],
+        ['seekbackward', (details) => {
+          const offset = details?.seekOffset || 10;
+          if (state.playbackMode === 'file') {
+            audioEl.currentTime = Math.max(0, audioEl.currentTime - offset);
+          } else {
+            state.synthElapsed = Math.max(0, state.synthElapsed - offset);
+          }
+          updateMediaSessionPositionState();
+        }],
+        ['seekforward', (details) => {
+          const offset = details?.seekOffset || 10;
+          if (state.playbackMode === 'file' && Number.isFinite(audioEl.duration)) {
+            audioEl.currentTime = Math.min(audioEl.duration, audioEl.currentTime + offset);
+          } else {
+            const track = ALBUM_TRACKS[state.currentIndex];
+            state.synthElapsed = Math.min(track.synthDuration, state.synthElapsed + offset);
+          }
+          updateMediaSessionPositionState();
+        }],
+        ['seekto', (details) => {
+          if (details && typeof details.seekTime === 'number') {
+            if (state.playbackMode === 'file') {
+              audioEl.currentTime = details.seekTime;
+            } else {
+              state.synthElapsed = details.seekTime;
+            }
+            updateMediaSessionPositionState();
+          }
+        }],
+      ];
+
+      actionHandlers.forEach(([action, handler]) => {
+        try {
+          navigator.mediaSession.setActionHandler(action, handler);
+        } catch (_) {}
+      });
+    }
+
+    // Render 9-track list with per-row drag-and-drop & cover upload
     function renderTracklist() {
       tracklistContainer.innerHTML = '';
 
       ALBUM_TRACKS.forEach((track, idx) => {
-        const isSelected = idx === state.currentIndex;
-        const isLoaded = Boolean(state.loadedFiles[track.num]);
+        const isCurrent = idx === state.currentIndex;
+        const hasAudio = Boolean(state.loadedFiles[track.num]);
+        const trackCover = state.trackCovers[track.num];
 
         const row = document.createElement('div');
-        row.className = `group px-4 sm:px-5 py-3.5 transition flex items-center justify-between gap-3 cursor-pointer ${
-          isSelected
-            ? 'bg-pinegold-500/15 border-l-4 border-l-pinegold-400'
-            : 'hover:bg-forest-850/80 border-l-4 border-l-transparent'
+        row.className = `group relative px-4 sm:px-5 py-3.5 flex items-center gap-3.5 transition cursor-pointer ${
+          isCurrent ? 'bg-pinegold-500/12' : 'hover:bg-white/[0.03]'
         }`;
 
-        // Allow dropping an audio file directly onto this individual track row
-        let rowDragDepth = 0;
-        const activeDropClasses = [
-          'ring-2',
-          'ring-pinegold-400',
-          'bg-pinegold-500/20',
-          'border-dashed',
-        ];
+        const thumbHtml =
+          trackCover && trackCover.url
+            ? `<img src="${trackCover.url}" alt="${escapeHtml(track.title)}" class="w-full h-full object-cover" />`
+            : getTrackSvgArtwork(track.num);
 
-        row.addEventListener('dragenter', (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          rowDragDepth += 1;
-          row.classList.add(...activeDropClasses);
+        row.innerHTML = `
+          <button
+            type="button"
+            data-action="upload-cover"
+            title="Click to upload custom cover for Track ${track.code}"
+            class="relative w-11 h-11 rounded-lg overflow-hidden border ${
+              isCurrent ? 'border-pinegold-400' : 'border-white/15'
+            } shrink-0 bg-forest-950 focus:outline-none"
+          >
+            ${thumbHtml}
+          </button>
+
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-2">
+              <span class="font-mono text-xs font-semibold ${
+                isCurrent ? 'text-pinegold-300' : 'text-stone-400'
+              }">${track.code}</span>
+              <h3 class="text-sm font-semibold truncate ${
+                isCurrent ? 'text-pinegold-300' : 'text-stone-100 group-hover:text-pinegold-300'
+              }">
+                ${escapeHtml(track.title)}
+              </h3>
+              ${
+                track.num === 7
+                  ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-pinegold-500/20 text-pinegold-300 border border-pinegold-400/30 font-semibold shrink-0">TITLE</span>'
+                  : ''
+              }
+            </div>
+            <div class="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-stone-400">
+              <span class="truncate">${escapeHtml(track.englishTitle)}</span>
+              <span>•</span>
+              <span>${escapeHtml(track.genre)}</span>
+              <span>•</span>
+              <span class="${hasAudio ? 'text-emerald-300 font-medium' : 'text-stone-500'}">
+                ${hasAudio ? escapeHtml(state.loadedFiles[track.num].name || 'Loaded') : 'Synth Preview'}
+              </span>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            data-action="attach-audio"
+            class="px-2.5 py-1.5 rounded-lg text-[11px] font-medium border transition shrink-0 ${
+              hasAudio
+                ? 'bg-emerald-500/15 text-emerald-300 border-emerald-400/30 hover:bg-emerald-500/25'
+                : 'bg-forest-850 text-stone-300 border-white/10 hover:border-pinegold-400/35 hover:text-pinegold-300'
+            }"
+          >
+            ${hasAudio ? 'Replace' : 'Attach'}
+          </button>
+        `;
+
+        row.addEventListener('click', (e) => {
+          const actionBtn = e.target.closest('[data-action]');
+          if (actionBtn) {
+            e.stopPropagation();
+            const action = actionBtn.getAttribute('data-action');
+            if (action === 'attach-audio') {
+              state.pendingSingleTrackNum = track.num;
+              singleTrackAudioInput.click();
+            } else if (action === 'upload-cover') {
+              state.pendingSingleCoverTrackNum = track.num;
+              singleTrackCoverInput.click();
+            }
+            return;
+          }
+          selectTrack(idx, true);
         });
 
+        // Per-row drag & drop for audio/video or cover image
         row.addEventListener('dragover', (e) => {
           e.preventDefault();
           e.stopPropagation();
-          if (e.dataTransfer) {
-            e.dataTransfer.dropEffect = 'copy';
-          }
-          row.classList.add(...activeDropClasses);
+          row.classList.add('ring-2', 'ring-pinegold-400', 'bg-pinegold-500/15');
         });
-
         row.addEventListener('dragleave', (e) => {
           e.preventDefault();
           e.stopPropagation();
-          rowDragDepth = Math.max(0, rowDragDepth - 1);
-          if (rowDragDepth === 0) {
-            row.classList.remove(...activeDropClasses);
-          }
+          row.classList.remove('ring-2', 'ring-pinegold-400', 'bg-pinegold-500/15');
         });
-
-        row.addEventListener('drop', (e) => {
+        row.addEventListener('drop', async (e) => {
           e.preventDefault();
           e.stopPropagation();
-          rowDragDepth = 0;
-          row.classList.remove(...activeDropClasses);
-
-          const droppedFiles = Array.from(e.dataTransfer?.files || []);
-          const audioFile = droppedFiles.find(
-            (f) =>
-              f.type.startsWith('audio/') ||
-              f.type.startsWith('video/') ||
-              /\.(mp4|m4v|mp3|wav|ogg|m4a|flac|webm|aac|opus)$/i.test(f.name)
-          );
-          const imageFile = droppedFiles.find((f) => f.type.startsWith('image/'));
-
-          if (!audioFile && !imageFile) {
-            showToast('Drop an MP4/audio file or cover image onto this track row.');
-            return;
-          }
-
-          if (audioFile) attachFileToSpecificTrack(track, audioFile);
-          if (imageFile) processTrackCoverImage(track, imageFile);
-        });
-
-        row.addEventListener('click', () => {
-          if (idx === state.currentIndex) {
-            togglePlayPause();
-          } else {
-            selectTrack(idx, true);
+          row.classList.remove('ring-2', 'ring-pinegold-400', 'bg-pinegold-500/15');
+          const files = Array.from(e.dataTransfer?.files || []);
+          if (!files.length) return;
+          for (const file of files) {
+            if (file.type.startsWith('image/')) {
+              await assignCoverFileToTrack(track.num, file);
+            } else {
+              await assignAudioFileToTrack(track.num, file, true);
+            }
           }
         });
 
-        const leftInfo = document.createElement('div');
-        leftInfo.className = 'min-w-0 flex-1 flex items-center gap-3';
-
-        const numBadge = document.createElement('span');
-        numBadge.className = `font-mono text-xs sm:text-sm font-bold w-6 shrink-0 ${
-          isSelected ? 'text-pinegold-300' : 'text-stone-400 group-hover:text-pinegold-300'
-        }`;
-        numBadge.textContent = track.code;
-
-        // Per-track mini cover thumbnail (click to upload/replace that track's artwork)
-        const thumbBtn = document.createElement('button');
-        thumbBtn.type = 'button';
-        thumbBtn.title = `Click to set cover image for Track ${track.code}`;
-        thumbBtn.className =
-          'relative w-10 h-10 rounded-lg overflow-hidden border border-pinegold-400/30 bg-forest-950 shrink-0 hover:border-pinegold-400 transition';
-        const trackCover = state.trackCovers[track.num];
-        if (trackCover && trackCover.url) {
-          thumbBtn.innerHTML = `<img src="${trackCover.url}" alt="${escapeHtml(track.title)}" class="w-full h-full object-cover" />`;
-        } else {
-          thumbBtn.innerHTML = getTrackSvgArtwork(track.num);
-        }
-        thumbBtn.addEventListener('click', (e) => {
-          e.stopPropagation();
-          state.pendingSingleCoverTrackNum = track.num;
-          singleTrackCoverInput.click();
-        });
-
-        const textCol = document.createElement('div');
-        textCol.className = 'min-w-0 flex-1';
-
-        const titleLine = document.createElement('div');
-        titleLine.className = 'flex flex-wrap items-center gap-2';
-
-        const titleEl = document.createElement('span');
-        titleEl.className = `text-sm font-semibold truncate ${
-          isSelected ? 'text-pinegold-300' : 'text-stone-100'
-        }`;
-        titleEl.textContent = track.title;
-
-        const subTitleEl = document.createElement('span');
-        subTitleEl.className = 'text-xs text-stone-400 truncate';
-        subTitleEl.textContent = `“${track.englishTitle}”`;
-
-        titleLine.appendChild(titleEl);
-        titleLine.appendChild(subTitleEl);
-
-        const metaLine = document.createElement('div');
-        metaLine.className = 'mt-1 flex flex-wrap items-center gap-1.5 text-[11px]';
-
-        const genreTag = document.createElement('span');
-        genreTag.className = 'px-2 py-0.5 rounded bg-slatewild-850 text-stone-300 border border-white/10';
-        genreTag.textContent = track.genre;
-
-        const kindTag = document.createElement('span');
-        kindTag.className =
-          track.kind === 'Instrumental' || track.kind === 'Piano Solo'
-            ? 'px-2 py-0.5 rounded bg-teal-950/80 text-teal-300 border border-teal-500/25'
-            : 'px-2 py-0.5 rounded bg-forest-800 text-pinegold-300/90 border border-pinegold-400/20';
-        kindTag.textContent = track.kind;
-
-        const statusTag = document.createElement('span');
-        if (isLoaded) {
-          statusTag.className =
-            'px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-400/30 font-medium';
-          statusTag.textContent = 'Loaded';
-        } else {
-          statusTag.className =
-            'px-2 py-0.5 rounded bg-white/5 text-stone-400 border border-white/10';
-          statusTag.textContent = 'Ready to Load';
-        }
-
-        metaLine.appendChild(genreTag);
-        metaLine.appendChild(kindTag);
-        metaLine.appendChild(statusTag);
-
-        textCol.appendChild(titleLine);
-        textCol.appendChild(metaLine);
-
-        leftInfo.appendChild(numBadge);
-        leftInfo.appendChild(thumbBtn);
-        leftInfo.appendChild(textCol);
-
-        // Quick per-track file attach button
-        const attachBtn = document.createElement('button');
-        attachBtn.type = 'button';
-        attachBtn.className =
-          'px-2.5 py-1.5 rounded-lg text-[11px] font-medium bg-slatewild-850 hover:bg-pinegold-500 hover:text-forest-950 text-stone-300 border border-white/10 transition shrink-0';
-        attachBtn.textContent = isLoaded ? 'Replace' : 'Attach';
-        attachBtn.title = `Attach audio file for Track ${track.code}`;
-        attachBtn.addEventListener('click', (e) => {
-          e.stopPropagation();
-          state.pendingSingleTrackNum = track.num;
-          singleTrackAudioInput.click();
-        });
-
-        row.appendChild(leftInfo);
-        row.appendChild(attachBtn);
         tracklistContainer.appendChild(row);
       });
     }
 
-    // Attach an audio or MP4 file directly to a specific track number (1..9)
-    function attachFileToSpecificTrack(track, file) {
-      if (!track || !file) return;
-      const targetNum = track.num;
-
-      if (state.loadedFiles[targetNum]?.url) {
-        URL.revokeObjectURL(state.loadedFiles[targetNum].url);
-      }
-      const url = URL.createObjectURL(file);
-      const isVideo = isVideoMediaFile(file);
-      state.loadedFiles[targetNum] = {
-        file,
-        url,
-        name: file.name,
-        isVideo,
-      };
-      saveAudioToDB(targetNum, file);
-
-      if (isVideo) {
-        extractMp4Thumbnail(targetNum, url, file.name);
-      }
-
-      updateLoadedCountBadge();
-      renderTracklist();
-
-      if (ALBUM_TRACKS[state.currentIndex].num === targetNum) {
-        stopSynthPreview();
-        state.playbackMode = 'file';
-        audioEl.src = url;
-        audioEl.load();
-        updateSourceBadge(track);
-        renderActiveArtwork();
-        if (state.isPlaying) {
-          audioEl.play().catch(() => {});
-        }
-      }
-
-      showToast(`Attached "${file.name}" to Track ${track.code}`);
-    }
-
-    // Render Lyrics & Liner Notes for selected track
+    // Render Lyrics & Liner Notes
     function renderLyricsAndNotes(track) {
-      lyricsPanelHeading.textContent = `${track.title} — ${track.englishTitle}`;
-      lyricsPanelSub.textContent = `Track ${track.code} • ${track.genre} (${track.kind})`;
+      lyricsPanelHeading.textContent = `${track.code}. ${track.title}`;
+      lyricsPanelSub.textContent = `${track.englishTitle} • ${track.genre} (${track.kind})`;
 
-      const textSizeClass = state.largeLyrics ? 'text-base leading-loose' : 'text-sm leading-relaxed';
-      let html = '';
+      const textSizeClass = state.largeLyrics ? 'text-base sm:text-lg leading-relaxed' : 'text-sm leading-relaxed';
 
-      // Rule & Concept Liner Note Card
-      html += `
-        <div class="rounded-xl bg-forest-950/75 border border-pinegold-400/20 p-4 space-y-1.5">
-          <div class="text-[11px] font-semibold uppercase tracking-wider text-pinegold-300">
-            Cascadia Concept &amp; Liner Notes
-          </div>
-          <p class="text-xs sm:text-sm text-stone-200">${escapeHtml(track.ruleNote)}</p>
-          <p class="text-xs text-stone-400">${escapeHtml(track.linerNote)}</p>
+      let html = `
+        <div class="rounded-xl border border-pinegold-400/20 bg-forest-950/60 p-4 space-y-2">
+          <div class="text-[11px] font-mono uppercase tracking-wider text-pinegold-300">Scoring &amp; Theme Liner Notes</div>
+          <p class="text-xs sm:text-sm text-stone-200 leading-relaxed">${escapeHtml(track.ruleNote)}</p>
+          <p class="text-xs text-stone-400 leading-relaxed">${escapeHtml(track.linerNote)}</p>
         </div>
       `;
 
       if (track.lyrics) {
-        const blocks = track.lyrics.split(/\n\n+/);
-        html += `<div class="space-y-4 ${textSizeClass}">`;
-        blocks.forEach((block) => {
-          const lines = block.split('\n');
-          const firstLine = lines[0] || '';
-          const isSectionHeader = /^\[.*\]$/.test(firstLine.trim());
+        const formattedLyrics = track.lyrics
+          .split('\n')
+          .map((line) => {
+            const trimmed = line.trim();
+            if (!trimmed) return '<div class="h-3"></div>';
+            if (/^\[.+\]$/.test(trimmed)) {
+              return `<div class="pt-2 pb-1 font-mono text-xs font-semibold uppercase tracking-wider text-pinegold-400">${escapeHtml(trimmed)}</div>`;
+            }
+            return `<p class="text-stone-100 ${textSizeClass}">${escapeHtml(trimmed)}</p>`;
+          })
+          .join('');
 
-          if (isSectionHeader) {
-            const restLines = lines.slice(1).join('\n');
-            html += `
-              <div class="space-y-1">
-                <div class="font-mono text-xs font-semibold text-pinegold-300 tracking-wide">${escapeHtml(firstLine)}</div>
-                <pre class="font-sans whitespace-pre-wrap text-stone-100">${escapeHtml(restLines)}</pre>
-              </div>
-            `;
-          } else {
-            html += `<pre class="font-sans whitespace-pre-wrap text-stone-100">${escapeHtml(block)}</pre>`;
-          }
-        });
-        html += `</div>`;
+        html += `<div class="space-y-0.5 pt-1">${formattedLyrics}</div>`;
       } else {
         html += `
-          <div class="rounded-xl border border-teal-500/25 bg-teal-950/25 p-5 text-center space-y-2">
-            <div class="text-sm font-semibold text-teal-300">Instrumental Track — No Vocal Lyrics</div>
-            <p class="text-xs text-stone-300 max-w-md mx-auto">
-              This track is composed as an atmospheric piece for your Cascadia session. Read the scoring &amp; mood notes above while listening.
-            </p>
+          <div class="rounded-xl border border-dashed border-white/10 p-6 text-center space-y-2">
+            <p class="text-sm font-medium text-stone-300">Instrumental Composition</p>
+            <p class="text-xs text-stone-400">Sit back, place your habitat tiles, and enjoy the acoustic atmosphere.</p>
           </div>
         `;
       }
@@ -2358,9 +1753,8 @@ A world we made our own little forest
       lyricsBody.innerHTML = html;
     }
 
-    // Basic HTML escaper
     function escapeHtml(str) {
-      return String(str)
+      return String(str || '')
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
@@ -2368,133 +1762,507 @@ A world we made our own little forest
         .replace(/'/g, '&#39;');
     }
 
-    // Handle bulk or multiple audio / MP4 files
-    function processAudioFiles(fileList) {
-      const files = Array.from(fileList || []).filter((f) => {
-        const name = f.name.toLowerCase();
-        return (
-          f.type.startsWith('audio/') ||
-          f.type.startsWith('video/') ||
-          /\.(mp4|m4v|mp3|wav|ogg|m4a|flac|webm|aac|opus)$/i.test(name)
-        );
-      });
-
-      if (files.length === 0) {
-        showToast('No supported MP4 or audio files found in selection.');
-        return;
-      }
-
-      let matchedCount = 0;
-      files.forEach((file) => {
-        const matchedTrack = matchTrackFromFilename(file.name);
-        if (matchedTrack) {
-          if (state.loadedFiles[matchedTrack.num]?.url) {
-            URL.revokeObjectURL(state.loadedFiles[matchedTrack.num].url);
-          }
-          const url = URL.createObjectURL(file);
-          const isVideo = isVideoMediaFile(file);
-          state.loadedFiles[matchedTrack.num] = {
-            file,
-            url,
-            name: file.name,
-            isVideo,
-          };
-          saveAudioToDB(matchedTrack.num, file);
-          if (isVideo) {
-            extractMp4Thumbnail(matchedTrack.num, url, file.name);
-          }
-          matchedCount += 1;
-        }
-      });
-
-      updateLoadedCountBadge();
-      renderTracklist();
-
-      const currentTrack = ALBUM_TRACKS[state.currentIndex];
-      updateSourceBadge(currentTrack);
-
-      if (matchedCount > 0) {
-        showToast(`Matched & loaded ${matchedCount} track${matchedCount > 1 ? 's' : ''} into the album!`);
-        // If current track just got loaded, load it into media element & refresh MP4 artwork
-        if (state.loadedFiles[currentTrack.num]) {
-          const wasPlaying = state.isPlaying;
-          stopSynthPreview();
-          state.playbackMode = 'file';
-          if (audioEl.src !== state.loadedFiles[currentTrack.num].url) {
-            audioEl.src = state.loadedFiles[currentTrack.num].url;
-            audioEl.load();
-          }
-          renderActiveArtwork();
-          if (wasPlaying) {
-            audioEl.play().catch(() => {});
-          }
+    // UI Synchronization Functions
+    function updatePlayPauseUI() {
+      if (state.isPlaying) {
+        iconPlay.classList.add('hidden');
+        iconPause.classList.remove('hidden');
+        if ('mediaSession' in navigator) {
+          navigator.mediaSession.playbackState = 'playing';
         }
       } else {
-        showToast('Could not auto-match filenames. Drag onto a specific track row or use Attach.');
+        iconPlay.classList.remove('hidden');
+        iconPause.classList.add('hidden');
+        if ('mediaSession' in navigator) {
+          navigator.mediaSession.playbackState = 'paused';
+        }
+      }
+      updateMediaSessionPositionState();
+    }
+
+    function updateSourceBadge(track) {
+      const loaded = state.loadedFiles[track.num];
+      if (loaded) {
+        nowPlayingSourceBadge.textContent = loaded.isVideo ? 'MP4 Video + Audio Ready' : 'Audio File Ready';
+        nowPlayingSourceBadge.className =
+          'text-[11px] px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-400/30 font-medium';
+      } else {
+        nowPlayingSourceBadge.textContent = 'Synth Preview Ready (No Local File)';
+        nowPlayingSourceBadge.className =
+          'text-[11px] px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-400/30 font-medium';
       }
     }
 
-    // Handle custom cover artwork image upload (main album cover)
-    function processCoverImage(file) {
-      if (!file || !file.type.startsWith('image/')) {
-        showToast('Please choose a valid image file for the cover artwork.');
-        return;
-      }
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        const resultUrl = e.target.result;
-        customCoverImg.src = resultUrl;
-        state.hasCustomAlbumCover = true;
-        state.albumCoverName = file.name;
-        state.artworkViewMode = 'album';
-        saveCoverToDB(resultUrl, file.name);
-        renderActiveArtwork();
-        showToast('Custom album cover artwork applied!');
-      };
-      reader.readAsDataURL(file);
+    function updateLoadedCountBadge() {
+      const count = Object.keys(state.loadedFiles).length;
+      loadedCountBadge.textContent = `${count} / ${ALBUM_TRACKS.length} Audio Loaded`;
     }
 
-    // Handle per-track cover artwork image upload
-    function processTrackCoverImage(track, file) {
-      if (!track || !file || !file.type.startsWith('image/')) {
-        showToast('Please choose a valid image file for the track cover.');
-        return;
-      }
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        const resultUrl = e.target.result;
-        state.trackCovers[track.num] = {
-          url: resultUrl,
-          name: file.name,
-        };
-        state.artworkViewMode = 'track';
-        saveTrackCoverToDB(track.num, resultUrl, file.name);
-        renderTracklist();
-        renderActiveArtwork();
-        showToast(`Updated cover artwork for Track ${track.code}!`);
-      };
-      reader.readAsDataURL(file);
-    }
-
-    // Event Listeners Setup
     function applyVolumeState() {
-      const effective = state.isMuted ? 0 : state.volume;
-      audioEl.volume = effective;
-      volumeSlider.value = state.isMuted ? 0 : state.volume;
-      volumeValue.textContent = `${Math.round(effective * 100)}%`;
+      const effectiveVol = state.isMuted ? 0 : state.volume;
+      audioEl.volume = effectiveVol;
+      audioEl.muted = state.isMuted;
+      volumeSlider.value = state.volume;
+      volumeValue.textContent = `${Math.round(effectiveVol * 100)}%`;
 
-      if (state.isMuted || effective === 0) {
+      if (state.isMuted || state.volume === 0) {
         iconVolumeOn.classList.add('hidden');
         iconVolumeMute.classList.remove('hidden');
       } else {
         iconVolumeOn.classList.remove('hidden');
         iconVolumeMute.classList.add('hidden');
       }
-      updateSynthVolume();
     }
 
+    function formatTime(secs) {
+      if (!Number.isFinite(secs) || secs < 0) return '0:00';
+      const mins = Math.floor(secs / 60);
+      const rem = Math.floor(secs % 60);
+      return `${mins}:${rem < 10 ? '0' : ''}${rem}`;
+    }
+
+    function showToast(msg) {
+      const banner = document.getElementById('toastBanner');
+      const text = document.getElementById('toastMessage');
+      text.textContent = msg;
+      banner.classList.remove('translate-y-20', 'opacity-0');
+      clearTimeout(banner._hideTimer);
+      banner._hideTimer = setTimeout(() => {
+        banner.classList.add('translate-y-20', 'opacity-0');
+      }, 3200);
+    }
+
+    // Synth Preview Engine (plays gentle ambient chords when no audio file is attached)
+    function stopSynthPreview() {
+      if (state.synthTimer) {
+        clearInterval(state.synthTimer);
+        state.synthTimer = null;
+      }
+      state.synthNodes.forEach((node) => {
+        try {
+          node.stop?.();
+          node.disconnect?.();
+        } catch (_) {}
+      });
+      state.synthNodes = [];
+    }
+
+    function startSynthPreview(track, resumeOffset = 0) {
+      stopSynthPreview();
+      state.playbackMode = 'synth';
+      state.synthElapsed = resumeOffset;
+
+      try {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!state.audioCtx) state.audioCtx = new AudioContextClass();
+        if (state.audioCtx.state === 'suspended') state.audioCtx.resume();
+
+        const masterGain = state.audioCtx.createGain();
+        masterGain.gain.setValueAtTime(0.001, state.audioCtx.currentTime);
+        masterGain.gain.exponentialRampToValueAtTime(
+          Math.max(0.001, (state.isMuted ? 0 : state.volume) * 0.12),
+          state.audioCtx.currentTime + 1.2
+        );
+        masterGain.connect(state.audioCtx.destination);
+        state.synthNodes.push(masterGain);
+
+        track.synthChord.forEach((freq, idx) => {
+          const osc = state.audioCtx.createOscillator();
+          osc.type = idx % 2 === 0 ? 'sine' : 'triangle';
+          osc.frequency.setValueAtTime(freq, state.audioCtx.currentTime);
+          osc.connect(masterGain);
+          osc.start();
+          state.synthNodes.push(osc);
+        });
+      } catch (_) {}
+
+      seekSlider.max = track.synthDuration;
+      durationLabel.textContent = formatTime(track.synthDuration);
+
+      state.synthTimer = setInterval(() => {
+        if (!state.isPlaying || state.playbackMode !== 'synth') return;
+        state.synthElapsed += 0.25;
+        seekSlider.value = state.synthElapsed;
+        currentTimeLabel.textContent = formatTime(state.synthElapsed);
+        updateMediaSessionPositionState();
+
+        if (state.synthElapsed >= track.synthDuration) {
+          handleTrackEnded();
+        }
+      }, 250);
+    }
+
+    // Playback Controls
+    async function selectTrack(index, autoplay = true) {
+      state.currentIndex = (index + ALBUM_TRACKS.length) % ALBUM_TRACKS.length;
+      const track = ALBUM_TRACKS[state.currentIndex];
+
+      stopSynthPreview();
+      audioEl.pause();
+      seekSlider.value = 0;
+      currentTimeLabel.textContent = '0:00';
+
+      const loaded = state.loadedFiles[track.num];
+      if (loaded && loaded.url) {
+        state.playbackMode = 'file';
+        if (audioEl.src !== loaded.url) {
+          audioEl.src = loaded.url;
+        }
+        durationLabel.textContent = '0:00';
+      } else {
+        state.playbackMode = 'synth';
+        audioEl.removeAttribute('src');
+        seekSlider.max = track.synthDuration;
+        durationLabel.textContent = formatTime(track.synthDuration);
+      }
+
+      updatePlayerHeader(track);
+      renderTracklist();
+      renderLyricsAndNotes(track);
+
+      if (autoplay) {
+        state.isPlaying = true;
+        updatePlayPauseUI();
+        if (state.playbackMode === 'file') {
+          try {
+            await audioEl.play();
+          } catch (err) {
+            state.isPlaying = false;
+            updatePlayPauseUI();
+          }
+        } else {
+          startSynthPreview(track, 0);
+        }
+        renderActiveArtwork();
+      } else {
+        state.isPlaying = false;
+        updatePlayPauseUI();
+      }
+    }
+
+    async function togglePlayPause() {
+      const track = ALBUM_TRACKS[state.currentIndex];
+      if (state.isPlaying) {
+        state.isPlaying = false;
+        if (state.playbackMode === 'file') {
+          audioEl.pause();
+        } else {
+          stopSynthPreview();
+        }
+        updatePlayPauseUI();
+      } else {
+        state.isPlaying = true;
+        updatePlayPauseUI();
+        const loaded = state.loadedFiles[track.num];
+        if (loaded && loaded.url) {
+          state.playbackMode = 'file';
+          if (audioEl.src !== loaded.url) {
+            audioEl.src = loaded.url;
+          }
+          try {
+            await audioEl.play();
+          } catch (_) {
+            state.isPlaying = false;
+            updatePlayPauseUI();
+          }
+        } else {
+          startSynthPreview(track, state.synthElapsed || 0);
+        }
+        renderActiveArtwork();
+      }
+    }
+
+    function playNextTrack() {
+      if (state.isShuffle && ALBUM_TRACKS.length > 1) {
+        let nextIdx = state.currentIndex;
+        while (nextIdx === state.currentIndex) {
+          nextIdx = Math.floor(Math.random() * ALBUM_TRACKS.length);
+        }
+        selectTrack(nextIdx, true);
+        return;
+      }
+      selectTrack(state.currentIndex + 1, true);
+    }
+
+    function playPreviousTrack() {
+      if (state.playbackMode === 'file' && audioEl.currentTime > 4) {
+        audioEl.currentTime = 0;
+        return;
+      }
+      if (state.playbackMode === 'synth' && state.synthElapsed > 4) {
+        state.synthElapsed = 0;
+        seekSlider.value = 0;
+        currentTimeLabel.textContent = '0:00';
+        return;
+      }
+      selectTrack(state.currentIndex - 1, true);
+    }
+
+    function handleTrackEnded() {
+      if (state.repeatMode === 2) {
+        selectTrack(state.currentIndex, true);
+        return;
+      }
+      const isLast = state.currentIndex === ALBUM_TRACKS.length - 1;
+      if (isLast && state.repeatMode === 0 && !state.isShuffle) {
+        state.isPlaying = false;
+        stopSynthPreview();
+        updatePlayPauseUI();
+        return;
+      }
+      playNextTrack();
+    }
+
+    // Smart File Matching & IndexedDB Persistence
+    function matchFileToTrackNum(fileName) {
+      const lower = fileName.toLowerCase();
+      const numMatch = lower.match(/(?:^|[^0-9])0?([1-9])(?:[^0-9]|$)/);
+      if (numMatch) {
+        return parseInt(numMatch[1], 10);
+      }
+      for (const track of ALBUM_TRACKS) {
+        if (track.keywords.some((kw) => lower.includes(kw))) {
+          return track.num;
+        }
+      }
+      return null;
+    }
+
+    function openMediaDB() {
+      return new Promise((resolve, reject) => {
+        if (!('indexedDB' in window)) return reject(new Error('IndexedDB unavailable'));
+        const req = indexedDB.open('CascadiaAlbumDB', 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains('media')) {
+            db.createObjectStore('media');
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function saveMediaRecord(key, value) {
+      try {
+        const db = await openMediaDB();
+        const tx = db.transaction('media', 'readwrite');
+        tx.objectStore('media').put(value, key);
+      } catch (_) {}
+    }
+
+    async function clearAllMediaDB() {
+      try {
+        const db = await openMediaDB();
+        const tx = db.transaction('media', 'readwrite');
+        tx.objectStore('media').clear();
+      } catch (_) {}
+    }
+
+    async function restorePersistedMedia() {
+      try {
+        const db = await openMediaDB();
+        const tx = db.transaction('media', 'readonly');
+        const store = tx.objectStore('media');
+        const req = store.getAllKeys();
+        const keys = await new Promise((res) => {
+          req.onsuccess = () => res(req.result || []);
+          req.onerror = () => res([]);
+        });
+
+        for (const key of keys) {
+          const valReq = store.get(key);
+          const item = await new Promise((res) => {
+            valReq.onsuccess = () => res(valReq.result);
+            valReq.onerror = () => res(null);
+          });
+          if (!item || !item.blob) continue;
+
+          const url = URL.createObjectURL(item.blob);
+          if (key === 'albumCover') {
+            customCoverImg.src = url;
+            state.hasCustomAlbumCover = true;
+            state.albumCoverName = item.name || 'Saved Album Cover';
+          } else if (String(key).startsWith('trackAudio_')) {
+            const num = parseInt(String(key).split('_')[1], 10);
+            const isVideo = isVideoMediaFile(item.name || item.blob.type);
+            state.loadedFiles[num] = { url, name: item.name, isVideo };
+            if (isVideo) extractMp4Thumbnail(num, url, item.name);
+          } else if (String(key).startsWith('trackCover_')) {
+            const num = parseInt(String(key).split('_')[1], 10);
+            state.trackCovers[num] = { url, name: item.name, fromVideo: false };
+          }
+        }
+
+        updateLoadedCountBadge();
+        const activeTrack = ALBUM_TRACKS[state.currentIndex];
+        if (state.loadedFiles[activeTrack.num]) {
+          state.playbackMode = 'file';
+          audioEl.src = state.loadedFiles[activeTrack.num].url;
+        }
+        updatePlayerHeader(activeTrack);
+        renderTracklist();
+      } catch (_) {}
+    }
+
+    async function assignAudioFileToTrack(trackNum, file, syncIfCurrent = false) {
+      const url = URL.createObjectURL(file);
+      const isVideo = isVideoMediaFile(file);
+      state.loadedFiles[trackNum] = { file, url, name: file.name, isVideo };
+      await saveMediaRecord(`trackAudio_${trackNum}`, { blob: file, name: file.name });
+
+      if (isVideo) {
+        extractMp4Thumbnail(trackNum, url, file.name);
+      }
+
+      updateLoadedCountBadge();
+      renderTracklist();
+
+      const activeTrack = ALBUM_TRACKS[state.currentIndex];
+      if (activeTrack.num === trackNum) {
+        updatePlayerHeader(activeTrack);
+        if (syncIfCurrent) {
+          await selectTrack(state.currentIndex, state.isPlaying);
+        }
+      }
+      showToast(`Loaded Track 0${trackNum}: ${file.name}`);
+    }
+
+    async function assignCoverFileToTrack(trackNum, file) {
+      const url = URL.createObjectURL(file);
+      state.trackCovers[trackNum] = { url, name: file.name, fromVideo: false };
+      await saveMediaRecord(`trackCover_${trackNum}`, { blob: file, name: file.name });
+      renderTracklist();
+      if (ALBUM_TRACKS[state.currentIndex].num === trackNum) {
+        state.artworkViewMode = 'track';
+        renderActiveArtwork();
+      }
+      showToast(`Updated cover for Track 0${trackNum}`);
+    }
+
+    async function setAlbumCoverFile(file) {
+      const url = URL.createObjectURL(file);
+      customCoverImg.src = url;
+      state.hasCustomAlbumCover = true;
+      state.albumCoverName = file.name;
+      state.artworkViewMode = 'album';
+      await saveMediaRecord('albumCover', { blob: file, name: file.name });
+      renderActiveArtwork();
+      updateMediaSessionMetadata(ALBUM_TRACKS[state.currentIndex]);
+      showToast(`Updated album cover: ${file.name}`);
+    }
+
+    async function handleBulkFiles(fileList) {
+      const files = Array.from(fileList || []);
+      if (!files.length) return;
+
+      let matchedCount = 0;
+      for (const file of files) {
+        if (file.type.startsWith('image/')) {
+          if (/cover|album|front/i.test(file.name)) {
+            await setAlbumCoverFile(file);
+          } else {
+            const num = matchFileToTrackNum(file.name);
+            if (num) {
+              await assignCoverFileToTrack(num, file);
+            } else {
+              await setAlbumCoverFile(file);
+            }
+          }
+          continue;
+        }
+
+        const trackNum = matchFileToTrackNum(file.name);
+        if (trackNum) {
+          await assignAudioFileToTrack(trackNum, file, false);
+          matchedCount++;
+        }
+      }
+
+      if (matchedCount > 0) {
+        const activeTrack = ALBUM_TRACKS[state.currentIndex];
+        if (state.loadedFiles[activeTrack.num] && state.playbackMode !== 'file') {
+          state.playbackMode = 'file';
+          audioEl.src = state.loadedFiles[activeTrack.num].url;
+          updatePlayerHeader(activeTrack);
+        }
+        showToast(`Matched ${matchedCount} track${matchedCount > 1 ? 's' : ''} automatically!`);
+      }
+    }
+
+    // Auto-load hosted assets when deployed on Vercel / static hosting
+    async function loadHostedAssets() {
+      const coverCandidates = ['cover.png', 'cover.jpg', 'cover.webp'];
+      if (!state.hasCustomAlbumCover) {
+        for (const path of coverCandidates) {
+          try {
+            const res = await fetch(path, { method: 'HEAD' });
+            if (res.ok) {
+              customCoverImg.src = path;
+              state.hasCustomAlbumCover = true;
+              state.albumCoverName = path;
+              break;
+            }
+          } catch (_) {}
+        }
+      }
+
+      let hostedFound = 0;
+      for (const track of ALBUM_TRACKS) {
+        if (state.loadedFiles[track.num]) continue;
+        const audioCandidates = [
+          `audio/${track.code}.mp4`,
+          `${track.code}.mp4`,
+          `audio/${track.code}.mp3`,
+          `${track.code}.mp3`,
+          `audio/${track.code}.m4a`,
+          `${track.code}.m4a`,
+        ];
+        for (const path of audioCandidates) {
+          try {
+            const res = await fetch(path, { method: 'HEAD' });
+            if (res.ok) {
+              const isVideo = isVideoMediaFile(path);
+              state.loadedFiles[track.num] = { url: path, name: path, isVideo };
+              if (isVideo) extractMp4Thumbnail(track.num, path, path);
+              hostedFound++;
+              break;
+            }
+          } catch (_) {}
+        }
+
+        if (!state.trackCovers[track.num]) {
+          const trackCoverCandidates = [
+            `covers/${track.code}.png`,
+            `covers/${track.code}.jpg`,
+            `covers/${track.code}.webp`,
+          ];
+          for (const path of trackCoverCandidates) {
+            try {
+              const res = await fetch(path, { method: 'HEAD' });
+              if (res.ok) {
+                state.trackCovers[track.num] = { url: path, name: path, fromVideo: false };
+                break;
+              }
+            } catch (_) {}
+          }
+        }
+      }
+
+      if (hostedFound > 0) {
+        updateLoadedCountBadge();
+        const activeTrack = ALBUM_TRACKS[state.currentIndex];
+        if (state.loadedFiles[activeTrack.num]) {
+          state.playbackMode = 'file';
+          audioEl.src = state.loadedFiles[activeTrack.num].url;
+        }
+        updatePlayerHeader(activeTrack);
+        renderTracklist();
+      }
+    }
+
+    // Event Listeners
     function bindEvents() {
-      // Transport controls
       btnPlayPause.addEventListener('click', togglePlayPause);
       btnPrev.addEventListener('click', playPreviousTrack);
       btnNext.addEventListener('click', playNextTrack);
@@ -2502,41 +2270,33 @@ A world we made our own little forest
       btnShuffle.addEventListener('click', () => {
         state.isShuffle = !state.isShuffle;
         btnShuffle.classList.toggle('border-pinegold-400', state.isShuffle);
-        btnShuffle.classList.toggle('bg-pinegold-500/20', state.isShuffle);
         btnShuffle.classList.toggle('text-pinegold-300', state.isShuffle);
-        showToast(state.isShuffle ? 'Shuffle enabled' : 'Shuffle disabled');
+        showToast(`Shuffle: ${state.isShuffle ? 'On' : 'Off'}`);
       });
 
       btnRepeat.addEventListener('click', () => {
         state.repeatMode = (state.repeatMode + 1) % 3;
         const labels = ['OFF', 'ALL', 'ONE'];
         repeatModeLabel.textContent = labels[state.repeatMode];
-        btnRepeat.title = `Repeat: ${labels[state.repeatMode]}`;
-        const active = state.repeatMode > 0;
-        btnRepeat.classList.toggle('border-pinegold-400', active);
-        btnRepeat.classList.toggle('bg-pinegold-500/20', active);
-        btnRepeat.classList.toggle('text-pinegold-300', active);
-        showToast(`Repeat mode: ${labels[state.repeatMode]}`);
+        btnRepeat.classList.toggle('border-pinegold-400', state.repeatMode > 0);
+        btnRepeat.classList.toggle('text-pinegold-300', state.repeatMode > 0);
+        showToast(`Repeat: ${labels[state.repeatMode]}`);
       });
 
-      // Seek slider
       seekSlider.addEventListener('input', () => {
         const val = parseFloat(seekSlider.value);
-        if (state.playbackMode === 'file' && Number.isFinite(audioEl.duration)) {
+        if (state.playbackMode === 'file') {
           audioEl.currentTime = val;
-          currentTimeLabel.textContent = formatTime(val);
         } else {
           state.synthElapsed = val;
-          currentTimeLabel.textContent = formatTime(val);
         }
+        currentTimeLabel.textContent = formatTime(val);
+        updateMediaSessionPositionState();
       });
 
-      // Volume & Mute
       volumeSlider.addEventListener('input', () => {
         state.volume = parseFloat(volumeSlider.value);
-        if (state.volume > 0 && state.isMuted) {
-          state.isMuted = false;
-        }
+        if (state.volume > 0) state.isMuted = false;
         applyVolumeState();
       });
 
@@ -2545,11 +2305,139 @@ A world we made our own little forest
         applyVolumeState();
       });
 
-      // HTML5 Audio events
+      btnViewTrackArt.addEventListener('click', () => {
+        state.artworkViewMode = 'track';
+        renderActiveArtwork();
+      });
+
+      btnViewAlbumArt.addEventListener('click', () => {
+        state.artworkViewMode = 'album';
+        renderActiveArtwork();
+      });
+
+      document.getElementById('btnChangeTrackCover').addEventListener('click', () => {
+        state.pendingSingleCoverTrackNum = ALBUM_TRACKS[state.currentIndex].num;
+        singleTrackCoverInput.click();
+      });
+
+      document.getElementById('btnChangeCover').addEventListener('click', () => {
+        coverUploadInput.click();
+      });
+
+      nowPlayingArtBox.addEventListener('click', () => {
+        state.pendingSingleCoverTrackNum = ALBUM_TRACKS[state.currentIndex].num;
+        singleTrackCoverInput.click();
+      });
+
+      document.getElementById('btnLoadFiles').addEventListener('click', () => multiAudioInput.click());
+      document.getElementById('btnBulkSelect').addEventListener('click', () => multiAudioInput.click());
+      document.getElementById('btnLoadFolder').addEventListener('click', () => bulkAudioInput.click());
+
+      multiAudioInput.addEventListener('change', (e) => {
+        handleBulkFiles(e.target.files);
+        e.target.value = '';
+      });
+
+      bulkAudioInput.addEventListener('change', (e) => {
+        handleBulkFiles(e.target.files);
+        e.target.value = '';
+      });
+
+      coverUploadInput.addEventListener('change', (e) => {
+        const file = e.target.files?.[0];
+        if (file) setAlbumCoverFile(file);
+        e.target.value = '';
+      });
+
+      singleTrackAudioInput.addEventListener('change', (e) => {
+        const file = e.target.files?.[0];
+        if (file && state.pendingSingleTrackNum) {
+          assignAudioFileToTrack(state.pendingSingleTrackNum, file, true);
+        }
+        state.pendingSingleTrackNum = null;
+        e.target.value = '';
+      });
+
+      singleTrackCoverInput.addEventListener('change', (e) => {
+        const file = e.target.files?.[0];
+        if (file && state.pendingSingleCoverTrackNum) {
+          assignCoverFileToTrack(state.pendingSingleCoverTrackNum, file);
+        }
+        state.pendingSingleCoverTrackNum = null;
+        e.target.value = '';
+      });
+
+      document.getElementById('btnResetAll').addEventListener('click', async () => {
+        audioEl.pause();
+        audioEl.removeAttribute('src');
+        stopSynthPreview();
+        state.isPlaying = false;
+        state.loadedFiles = {};
+        state.trackCovers = {};
+        state.hasCustomAlbumCover = false;
+        state.albumCoverName = '';
+        await clearAllMediaDB();
+        updatePlayPauseUI();
+        updateLoadedCountBadge();
+        selectTrack(state.currentIndex, false);
+        showToast('Cleared locally uploaded media');
+      });
+
+      // Bulk Dropzone Drag & Drop
+      bulkDropzone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dropOverlay.classList.remove('hidden');
+        dropOverlay.classList.add('flex');
+      });
+
+      bulkDropzone.addEventListener('dragleave', (e) => {
+        if (!bulkDropzone.contains(e.relatedTarget)) {
+          dropOverlay.classList.add('hidden');
+          dropOverlay.classList.remove('flex');
+        }
+      });
+
+      bulkDropzone.addEventListener('drop', async (e) => {
+        e.preventDefault();
+        dropOverlay.classList.add('hidden');
+        dropOverlay.classList.remove('flex');
+        await handleBulkFiles(e.dataTransfer?.files);
+      });
+
+      btnFontSize.addEventListener('click', () => {
+        state.largeLyrics = !state.largeLyrics;
+        fontSizeLabel.textContent = state.largeLyrics ? 'Large' : 'Normal';
+        renderLyricsAndNotes(ALBUM_TRACKS[state.currentIndex]);
+      });
+
+      btnCopyLyrics.addEventListener('click', () => {
+        const track = ALBUM_TRACKS[state.currentIndex];
+        const textToCopy = track.lyrics
+          ? `${track.code}. ${track.title} (${track.englishTitle})\n\n${track.lyrics}`
+          : `${track.code}. ${track.title} (${track.englishTitle})\n\n${track.ruleNote}`;
+
+        const tempArea = document.createElement('textarea');
+        tempArea.value = textToCopy;
+        tempArea.style.position = 'fixed';
+        tempArea.style.opacity = '0';
+        document.body.appendChild(tempArea);
+        tempArea.select();
+        try {
+          document.execCommand('copy');
+          copyBtnLabel.textContent = 'Copied!';
+          setTimeout(() => {
+            copyBtnLabel.textContent = 'Copy Lyrics';
+          }, 1800);
+        } catch (_) {}
+        document.body.removeChild(tempArea);
+      });
+
+      // Media Element Events
       audioEl.addEventListener('loadedmetadata', () => {
         if (state.playbackMode === 'file' && Number.isFinite(audioEl.duration)) {
           seekSlider.max = audioEl.duration;
           durationLabel.textContent = formatTime(audioEl.duration);
+          updateMediaSessionPositionState();
         }
       });
 
@@ -2560,6 +2448,34 @@ A world we made our own little forest
           if (Number.isFinite(audioEl.duration)) {
             durationLabel.textContent = formatTime(audioEl.duration);
           }
+          updateMediaSessionPositionState();
+        }
+      });
+
+      // Keep UI synced if OS lockscreen pauses/resumes media, and resume seamlessly when screen turns off on mobile
+      audioEl.addEventListener('play', () => {
+        if (state.playbackMode === 'file' && !state.isPlaying) {
+          state.isPlaying = true;
+          updatePlayPauseUI();
+        }
+      });
+
+      audioEl.addEventListener('pause', () => {
+        // When mobile screen locks while playing, attempt to keep audio active in background
+        if (document.visibilityState === 'hidden' && state.isPlaying && state.playbackMode === 'file' && !audioEl.ended) {
+          setTimeout(() => {
+            if (state.isPlaying && audioEl.paused && !audioEl.ended) {
+              audioEl.play().catch(() => {
+                state.isPlaying = false;
+                updatePlayPauseUI();
+              });
+            }
+          }, 150);
+          return;
+        }
+        if (state.playbackMode === 'file' && state.isPlaying && !audioEl.ended) {
+          state.isPlaying = false;
+          updatePlayPauseUI();
         }
       });
 
@@ -2568,285 +2484,6 @@ A world we made our own little forest
           handleTrackEnded();
         }
       });
-
-      // Lyrics font size & copy
-      btnFontSize.addEventListener('click', () => {
-        state.largeLyrics = !state.largeLyrics;
-        fontSizeLabel.textContent = state.largeLyrics ? 'Large' : 'Normal';
-        renderLyricsAndNotes(ALBUM_TRACKS[state.currentIndex]);
-      });
-
-      btnCopyLyrics.addEventListener('click', () => {
-        const track = ALBUM_TRACKS[state.currentIndex];
-        const textToCopy = track.lyrics
-          ? `${track.title} — ${track.englishTitle}\n\n${track.lyrics}`
-          : `${track.title} — ${track.englishTitle}\n\n${track.ruleNote}\n${track.linerNote}`;
-
-        let copied = false;
-        try {
-          const tempArea = document.createElement('textarea');
-          tempArea.value = textToCopy;
-          tempArea.setAttribute('readonly', '');
-          tempArea.style.position = 'fixed';
-          tempArea.style.left = '-9999px';
-          document.body.appendChild(tempArea);
-          tempArea.select();
-          copied = document.execCommand('copy');
-          document.body.removeChild(tempArea);
-        } catch (_) {
-          copied = false;
-        }
-
-        if (copied) {
-          copyBtnLabel.textContent = 'Copied!';
-          showToast(`Copied Track ${track.code} text to clipboard`);
-          setTimeout(() => {
-            copyBtnLabel.textContent = 'Copy Lyrics';
-          }, 1800);
-        } else {
-          showToast('Select and copy text directly from the panel.');
-        }
-      });
-
-      // File pickers & drag-and-drop
-      document.getElementById('btnLoadFiles').addEventListener('click', () => multiAudioInput.click());
-      document.getElementById('btnBulkSelect').addEventListener('click', () => multiAudioInput.click());
-      document.getElementById('btnLoadFolder').addEventListener('click', () => bulkAudioInput.click());
-      document.getElementById('btnChangeCover').addEventListener('click', () => coverUploadInput.click());
-      document.getElementById('btnChangeTrackCover').addEventListener('click', () => {
-        state.pendingSingleCoverTrackNum = ALBUM_TRACKS[state.currentIndex].num;
-        singleTrackCoverInput.click();
-      });
-      nowPlayingArtBox.addEventListener('click', () => {
-        state.pendingSingleCoverTrackNum = ALBUM_TRACKS[state.currentIndex].num;
-        singleTrackCoverInput.click();
-      });
-      btnViewTrackArt.addEventListener('click', () => {
-        state.artworkViewMode = 'track';
-        renderActiveArtwork();
-      });
-      btnViewAlbumArt.addEventListener('click', () => {
-        state.artworkViewMode = 'album';
-        renderActiveArtwork();
-      });
-
-      multiAudioInput.addEventListener('change', (e) => {
-        processAudioFiles(e.target.files);
-        e.target.value = '';
-      });
-
-      bulkAudioInput.addEventListener('change', (e) => {
-        processAudioFiles(e.target.files);
-        e.target.value = '';
-      });
-
-      coverUploadInput.addEventListener('change', (e) => {
-        if (e.target.files && e.target.files[0]) {
-          processCoverImage(e.target.files[0]);
-        }
-        e.target.value = '';
-      });
-
-      singleTrackAudioInput.addEventListener('change', (e) => {
-        const file = e.target.files && e.target.files[0];
-        const targetNum = state.pendingSingleTrackNum;
-        state.pendingSingleTrackNum = null;
-        e.target.value = '';
-
-        if (!file || !targetNum) return;
-        const track = ALBUM_TRACKS.find((t) => t.num === targetNum);
-        if (!track) return;
-
-        attachFileToSpecificTrack(track, file);
-      });
-
-      singleTrackCoverInput.addEventListener('change', (e) => {
-        const file = e.target.files && e.target.files[0];
-        const targetNum = state.pendingSingleCoverTrackNum;
-        state.pendingSingleCoverTrackNum = null;
-        e.target.value = '';
-
-        if (!file || !targetNum) return;
-        const track = ALBUM_TRACKS.find((t) => t.num === targetNum);
-        if (!track) return;
-
-        processTrackCoverImage(track, file);
-      });
-
-      // Reset media
-      document.getElementById('btnResetAll').addEventListener('click', () => {
-        stopSynthPreview();
-        stopHtmlAudio();
-        state.isPlaying = false;
-        state.playbackMode = 'none';
-        state.synthElapsed = 0;
-        audioEl.removeAttribute('src');
-
-        Object.values(state.loadedFiles).forEach((entry) => {
-          if (entry?.url) URL.revokeObjectURL(entry.url);
-        });
-        state.loadedFiles = {};
-        state.trackCovers = {};
-        state.hasCustomAlbumCover = false;
-        state.albumCoverName = '';
-        clearAudioInDB();
-        clearCoverInDB();
-
-        customCoverImg.src = '';
-        trackCoverImg.src = '';
-
-        seekSlider.value = 0;
-        currentTimeLabel.textContent = '0:00';
-        durationLabel.textContent = '0:00';
-
-        updatePlayPauseUI();
-        updateLoadedCountBadge();
-        renderTracklist();
-        updatePlayerHeader(ALBUM_TRACKS[state.currentIndex]);
-        showToast('Reset loaded audio files and custom covers.');
-      });
-
-      // Drag & Drop onto Bulk Dropzone
-      let dragCounter = 0;
-      bulkDropzone.addEventListener('dragenter', (e) => {
-        e.preventDefault();
-        dragCounter += 1;
-        dropOverlay.classList.remove('hidden');
-        dropOverlay.classList.add('flex');
-      });
-
-      bulkDropzone.addEventListener('dragover', (e) => {
-        e.preventDefault();
-      });
-
-      bulkDropzone.addEventListener('dragleave', (e) => {
-        e.preventDefault();
-        dragCounter = Math.max(0, dragCounter - 1);
-        if (dragCounter === 0) {
-          dropOverlay.classList.add('hidden');
-          dropOverlay.classList.remove('flex');
-        }
-      });
-
-      bulkDropzone.addEventListener('drop', (e) => {
-        e.preventDefault();
-        dragCounter = 0;
-        dropOverlay.classList.add('hidden');
-        dropOverlay.classList.remove('flex');
-
-        const items = e.dataTransfer?.files;
-        if (!items || items.length === 0) return;
-
-        // Check if an image file was dropped alongside or alone
-        const imageFile = Array.from(items).find((f) => f.type.startsWith('image/'));
-        const audioFiles = Array.from(items).filter(
-          (f) =>
-            f.type.startsWith('audio/') ||
-            f.type.startsWith('video/') ||
-            /\.(mp4|m4v|mp3|wav|ogg|m4a|flac|webm|aac|opus)$/i.test(f.name)
-        );
-
-        if (imageFile && audioFiles.length === 0) {
-          processCoverImage(imageFile);
-        } else {
-          if (imageFile) processCoverImage(imageFile);
-          if (audioFiles.length > 0) processAudioFiles(audioFiles);
-        }
-      });
-    }
-
-    // Initialize App on DOM Ready
-    async function loadHostedAssets() {
-      // Automatically detect hosted main album cover image (./cover.png, ./cover.jpg, ./cover.webp)
-      const coverCandidates = ['./cover.png', './cover.jpg', './cover.webp'];
-      for (const coverUrl of coverCandidates) {
-        try {
-          const res = await fetch(coverUrl, { method: 'HEAD' });
-          if (res.ok && !state.hasCustomAlbumCover) {
-            customCoverImg.src = coverUrl;
-            state.hasCustomAlbumCover = true;
-            state.albumCoverName = 'Hosted Album Cover';
-            break;
-          }
-        } catch (_) {}
-      }
-
-      // Automatically detect hosted per-track covers (./covers/01.png .. ./covers/09.png)
-      let hostedTrackCoverCount = 0;
-      await Promise.all(
-        ALBUM_TRACKS.map(async (track) => {
-          if (state.trackCovers[track.num]) return;
-          const trackCoverCandidates = [
-            `./covers/${track.code}.png`,
-            `./covers/${track.code}.jpg`,
-            `./covers/${track.code}.webp`,
-            `./${track.code}.png`,
-          ];
-          for (const url of trackCoverCandidates) {
-            try {
-              const res = await fetch(url, { method: 'HEAD' });
-              if (res.ok) {
-                state.trackCovers[track.num] = {
-                  url,
-                  name: `${track.code} Cover`,
-                  fromVideo: false,
-                };
-                hostedTrackCoverCount += 1;
-                break;
-              }
-            } catch (_) {}
-          }
-        })
-      );
-
-      // Automatically detect hosted audio/MP4 tracks (./audio/01.mp4 .. ./audio/09.mp4 or .mp3)
-      let hostedCount = 0;
-      await Promise.all(
-        ALBUM_TRACKS.map(async (track) => {
-          if (state.loadedFiles[track.num]) return;
-          const candidates = [
-            `./audio/${track.code}.mp4`,
-            `./${track.code}.mp4`,
-            `./audio/${track.code}.mp3`,
-            `./audio/${track.code}.wav`,
-            `./audio/${track.code}.m4a`,
-            `./${track.code}.mp3`,
-          ];
-          for (const audioUrl of candidates) {
-            try {
-              const res = await fetch(audioUrl, { method: 'HEAD' });
-              if (res.ok) {
-                const isVideo = isVideoMediaFile(audioUrl);
-                const ext = audioUrl.split('.').pop();
-                state.loadedFiles[track.num] = {
-                  url: audioUrl,
-                  name: `${track.code}.${ext}`,
-                  isVideo,
-                };
-                if (isVideo) {
-                  extractMp4Thumbnail(track.num, audioUrl, `${track.code}.${ext}`);
-                }
-                hostedCount += 1;
-                break;
-              }
-            } catch (_) {}
-          }
-        })
-      );
-
-      if (hostedCount > 0 || hostedTrackCoverCount > 0 || state.hasCustomAlbumCover) {
-        updateLoadedCountBadge();
-        renderTracklist();
-        const currentTrack = ALBUM_TRACKS[state.currentIndex];
-        updatePlayerHeader(currentTrack);
-        if (state.loadedFiles[currentTrack.num]) {
-          state.playbackMode = 'file';
-          audioEl.src = state.loadedFiles[currentTrack.num].url;
-          audioEl.load();
-          updateSourceBadge(currentTrack);
-        }
-        renderActiveArtwork();
-      }
     }
 
     window.addEventListener('DOMContentLoaded', async () => {
@@ -2855,6 +2492,7 @@ A world we made our own little forest
       updatePlayerHeader(ALBUM_TRACKS[0]);
       renderTracklist();
       renderLyricsAndNotes(ALBUM_TRACKS[0]);
+      setupMediaSessionHandlers();
       bindEvents();
       await restorePersistedMedia();
       await loadHostedAssets();
