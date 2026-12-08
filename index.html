@@ -412,52 +412,6 @@
                 Instrumental Overture
               </p>
             </div>
-
-            <!-- Hover actions to upload track cover or main album cover -->
-            <div
-              class="absolute inset-x-3 bottom-3 z-20 flex items-center gap-1.5 opacity-95 sm:opacity-0 sm:group-hover:opacity-100 transition"
-            >
-              <button
-                id="btnChangeTrackCover"
-                type="button"
-                class="flex-1 py-2 px-2.5 rounded-lg bg-pinegold-500/95 hover:bg-pinegold-400 text-forest-950 font-semibold backdrop-blur-md text-[11px] transition flex items-center justify-center gap-1"
-              >
-                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-                  <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
-                  <circle cx="8.5" cy="8.5" r="1.5" />
-                  <polyline points="21 15 16 10 5 21" />
-                </svg>
-                <span>Track Cover</span>
-              </button>
-              <button
-                id="btnChangeCover"
-                type="button"
-                class="flex-1 py-2 px-2.5 rounded-lg bg-forest-950/85 hover:bg-forest-900 text-pinegold-300 border border-pinegold-400/30 backdrop-blur-md text-[11px] font-medium transition flex items-center justify-center gap-1"
-              >
-                <span>Album Cover</span>
-              </button>
-            </div>
-          </div>
-          <span id="coverStatusText" class="mt-2.5 text-[11px] text-stone-400 text-center">
-            Track 01 Artwork Active
-          </span>
-        </div>
-
-        <!-- Album Metadata & Bulk Dropzone Controls -->
-        <div class="lg:col-span-8 space-y-4">
-          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-pinegold-500/15 border border-pinegold-400/30 text-pinegold-300 text-xs font-semibold tracking-wider uppercase">
-            <span>1st Album • English Edition</span>
-            <span class="text-pinegold-400/60">•</span>
-            <span id="headerTrackCount">10 Tracks</span>
-            <span class="text-pinegold-400/60">•</span>
-            <span id="loadedCountBadge" class="text-emerald-300">0 / 10 Audio Loaded</span>
-          </div>
-
-          <div>
-            <h1 class="font-display text-2xl sm:text-4xl font-bold tracking-wide text-stone-50">
-                ♪
-              </p>
-            </div>
           </div>
           <span id="coverStatusText" class="mt-2.5 text-[11px] text-stone-400 text-center">
             Track 01 Artwork Active
@@ -1203,6 +1157,7 @@ A world we made our own little forest
       albumCoverName: '',
       synthTimer: null,
       synthElapsed: 0,
+      lyricSyncTimer: null,
       audioCtx: null,
       synthNodes: [],
       wakeLockSentinel: null,
@@ -1267,6 +1222,269 @@ A world we made our own little forest
     const nowPlayingArtBox = document.getElementById('nowPlayingArtBox');
     const coverStatusText = document.getElementById('coverStatusText');
     const loadedCountBadge = document.getElementById('loadedCountBadge');
+
+    // Escape HTML entities safely
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    // Update Now Playing source badge (Hosted/Local Audio vs Synth Preview)
+    function updateSourceBadge(track) {
+      if (!nowPlayingSourceBadge) return;
+      const { audioSrc, hasPureAudio, label } = getTrackPlaybackSources(track.num);
+      if (audioSrc) {
+        nowPlayingSourceBadge.textContent = hasPureAudio
+          ? `Audio Ready (${label})`
+          : `MP4 Audio Ready (${label})`;
+        nowPlayingSourceBadge.className =
+          'text-[11px] px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-400/30 font-medium';
+      } else {
+        nowPlayingSourceBadge.textContent = 'Synth Preview Ready (No Audio File)';
+        nowPlayingSourceBadge.className =
+          'text-[11px] px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-400/30 font-medium';
+      }
+    }
+
+    // Update Play/Pause button icons
+    function updatePlayPauseUI() {
+      if (state.isPlaying) {
+        iconPlay.classList.add('hidden');
+        iconPause.classList.remove('hidden');
+      } else {
+        iconPause.classList.add('hidden');
+        iconPlay.classList.remove('hidden');
+      }
+    }
+
+    // Resilient resume attempts when screen lock or Car Bluetooth AVRCP triggers an unintended pause
+    function scheduleBluetoothResume() {
+      state.btResumeTimers.forEach((t) => clearTimeout(t));
+      state.btResumeTimers = [];
+      [120, 450, 1000].forEach((delay) => {
+        const id = setTimeout(() => {
+          if (!state.userPaused && state.isPlaying && state.playbackMode === 'file' && audioEl.paused && !audioEl.ended) {
+            audioEl.play().catch(() => {});
+          }
+        }, delay);
+        state.btResumeTimers.push(id);
+      });
+    }
+
+    // Media Session API for Lockscreen & Car Bluetooth Controls
+    function updateMediaSessionMetadata(track) {
+      if (!('mediaSession' in navigator) || !track) return;
+      try {
+        const trackCover = state.trackCovers[track.num];
+        const artSrc =
+          (trackCover && trackCover.url) ||
+          (state.hasCustomAlbumCover && customCoverImg.src) ||
+          '';
+        const artwork = artSrc ? [{ src: artSrc, sizes: '512x512', type: 'image/png' }] : [];
+        navigator.mediaSession.metadata = new MediaMetadata({
+          title: `${track.code}. ${track.title}`,
+          artist: 'Cascadia Soundtrack',
+          album: 'CASCADIA — 1st Album (English Edition)',
+          artwork,
+        });
+      } catch (_) {}
+    }
+
+    function updateMediaSessionPositionState() {
+      if (!('mediaSession' in navigator) || !('setPositionState' in navigator.mediaSession)) return;
+      try {
+        const duration =
+          state.playbackMode === 'file'
+            ? audioEl.duration
+            : ALBUM_TRACKS[state.currentIndex]?.synthDuration || 0;
+        const position =
+          state.playbackMode === 'file' ? audioEl.currentTime : state.synthElapsed || 0;
+        if (Number.isFinite(duration) && duration > 0 && Number.isFinite(position) && position >= 0) {
+          navigator.mediaSession.setPositionState({
+            duration,
+            playbackRate: 1.0,
+            position: Math.min(position, duration),
+          });
+        }
+      } catch (_) {}
+    }
+
+    function setupMediaSessionHandlers() {
+      if (!('mediaSession' in navigator)) return;
+      try {
+        navigator.mediaSession.setActionHandler('play', async () => {
+          state.userPaused = false;
+          state.isPlaying = true;
+          updatePlayPauseUI();
+          if (state.playbackMode === 'file') {
+            await audioEl.play().catch(() => {});
+            syncVisualVideoPlayback(true);
+          } else {
+            startSynthPreview(ALBUM_TRACKS[state.currentIndex], state.synthElapsed || 0);
+          }
+        });
+        navigator.mediaSession.setActionHandler('pause', () => {
+          state.userPaused = true;
+          state.isPlaying = false;
+          if (state.playbackMode === 'file') {
+            audioEl.pause();
+            syncVisualVideoPlayback(false);
+          } else {
+            stopSynthPreview();
+          }
+          updatePlayPauseUI();
+        });
+        navigator.mediaSession.setActionHandler('previoustrack', playPreviousTrack);
+        navigator.mediaSession.setActionHandler('nexttrack', playNextTrack);
+        navigator.mediaSession.setActionHandler('seekto', (details) => {
+          if (details.seekTime == null) return;
+          if (state.playbackMode === 'file') {
+            audioEl.currentTime = details.seekTime;
+            syncVisualVideoPlayback(state.isPlaying);
+          } else {
+            state.synthElapsed = details.seekTime;
+          }
+          seekSlider.value = details.seekTime;
+          currentTimeLabel.textContent = formatTime(details.seekTime);
+          updateMediaSessionPositionState();
+        });
+      } catch (_) {}
+    }
+
+    // Render interactive 10-track list
+    function renderTracklist() {
+      if (!tracklistContainer) return;
+      tracklistContainer.innerHTML = ALBUM_TRACKS.map((track, idx) => {
+        const isActive = idx === state.currentIndex;
+        const { audioSrc } = getTrackPlaybackSources(track.num);
+        const trackCover = state.trackCovers[track.num];
+        const thumbHtml =
+          trackCover && trackCover.url
+            ? `<img src="${trackCover.url}" alt="${escapeHtml(track.title)}" class="w-full h-full object-cover" />`
+            : getTrackSvgArtwork(track.num);
+
+        const isBonus = track.num === 10;
+
+        return `
+          <div
+            data-track-index="${idx}"
+            role="button"
+            tabindex="0"
+            class="track-row group px-4 sm:px-5 py-3.5 flex items-center gap-3.5 cursor-pointer transition ${
+              isActive
+                ? 'bg-pinegold-500/15 border-l-4 border-pinegold-400'
+                : 'hover:bg-white/[0.04]'
+            }"
+          >
+            <div class="w-11 h-11 rounded-lg overflow-hidden border border-pinegold-400/30 bg-forest-950 shrink-0 relative">
+              ${thumbHtml}
+              ${
+                isActive && state.isPlaying
+                  ? `<div class="absolute inset-0 bg-forest-950/60 flex items-center justify-center">
+                      <span class="w-2.5 h-2.5 rounded-full bg-pinegold-400 animate-ping"></span>
+                    </div>`
+                  : ''
+              }
+            </div>
+
+            <div class="min-w-0 flex-1">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="font-mono text-xs font-semibold ${
+                  isActive ? 'text-pinegold-300' : 'text-stone-400'
+                }">${track.code}</span>
+                <span class="text-sm font-semibold text-stone-100 truncate">
+                  ${escapeHtml(track.title)}
+                </span>
+                ${
+                  isBonus
+                    ? `<span class="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded bg-pinegold-500/20 text-pinegold-300 border border-pinegold-400/40">BONUS TRACK</span>`
+                    : ''
+                }
+              </div>
+              <div class="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-stone-400">
+                <span class="truncate">${escapeHtml(track.englishTitle)}</span>
+                <span>•</span>
+                <span class="truncate">${escapeHtml(track.genre)}</span>
+              </div>
+            </div>
+
+            <div class="shrink-0 flex items-center gap-2">
+              <span class="text-[11px] font-mono px-2 py-0.5 rounded ${
+                audioSrc
+                  ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-400/30'
+                  : 'bg-white/5 text-stone-400 border border-white/10'
+              }">
+                ${audioSrc ? 'AUDIO' : 'SYNTH'}
+              </span>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      tracklistContainer.querySelectorAll('.track-row').forEach((row) => {
+        const activate = () => {
+          const idx = parseInt(row.getAttribute('data-track-index'), 10);
+          selectTrack(idx, true);
+        };
+        row.addEventListener('click', activate);
+        row.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            activate();
+          }
+        });
+      });
+    }
+
+    // Render lyrics & tabletop scoring notes panel
+    function renderLyricsAndNotes(track) {
+      if (!lyricsBody || !track) return;
+      lyricsPanelHeading.textContent = `${track.code}. ${track.title}`;
+      lyricsPanelSub.textContent = `${track.englishTitle} • ${track.genre} (${track.kind})`;
+
+      const textSizeClass = state.largeLyrics ? 'text-base sm:text-lg' : 'text-sm sm:text-[15px]';
+
+      let lyricsHtml = '';
+      if (track.lyrics) {
+        const blocks = track.lyrics.split('\n\n');
+        lyricsHtml = blocks
+          .map((block) => {
+            const lines = block.split('\n').map((line) => {
+              const trimmed = line.trim();
+              if (/^\[.+\]$/.test(trimmed)) {
+                return `<div class="font-mono text-xs uppercase tracking-wider text-pinegold-400 font-semibold mb-1">${escapeHtml(trimmed)}</div>`;
+              }
+              return `<p class="text-stone-100 ${textSizeClass} leading-relaxed">${escapeHtml(trimmed)}</p>`;
+            });
+            return `<div class="space-y-1">${lines.join('')}</div>`;
+          })
+          .join('');
+      } else {
+        lyricsHtml = `
+          <div class="rounded-xl border border-pinegold-400/20 bg-forest-950/60 p-4 text-stone-300 ${textSizeClass}">
+            <p class="font-semibold text-pinegold-300 mb-1">Instrumental Track</p>
+            <p>${escapeHtml(track.linerNote)}</p>
+          </div>
+        `;
+      }
+
+      lyricsBody.innerHTML = `
+        <div class="rounded-xl border border-pinegold-400/20 bg-slatewild-900/70 p-4 space-y-1.5">
+          <div class="text-[11px] font-mono uppercase tracking-wider text-pinegold-400">
+            Tabletop Theme &amp; Scoring Inspiration
+          </div>
+          <p class="text-xs sm:text-sm text-stone-200 leading-relaxed">${escapeHtml(track.ruleNote)}</p>
+          <p class="text-xs text-stone-400 leading-relaxed">${escapeHtml(track.linerNote)}</p>
+        </div>
+        <div class="space-y-4">
+          ${lyricsHtml}
+        </div>
+      `;
+    }
 
     // Resolve best audio source (Pure Audio preferred over MP4 fallback) + paired MP4 cover video
     function getTrackPlaybackSources(trackNum) {
@@ -1660,11 +1878,13 @@ A world we made our own little forest
         ? totalDuration
         : track.synthDuration || 120;
 
-      // Leave small intro/outro breathing room and distribute lines proportionally across duration
-      const introPad = Math.min(4, duration * 0.04);
-      const outroPad = Math.min(4, duration * 0.04);
+      // Compensate slightly ahead (+1.4s lead) and minimize intro/outro padding so subtitles never lag behind vocals
+      const leadOffset = 1.4;
+      const introPad = Math.min(1.5, duration * 0.015);
+      const outroPad = Math.min(2.5, duration * 0.025);
       const activeSpan = Math.max(1, duration - introPad - outroPad);
-      const clampedPos = Math.max(0, Math.min(activeSpan, currentTime - introPad));
+      const effectiveTime = currentTime + leadOffset;
+      const clampedPos = Math.max(0, Math.min(activeSpan, effectiveTime - introPad));
       const progress = clampedPos / activeSpan;
 
       const lineIndex = Math.min(lines.length - 1, Math.floor(progress * lines.length));
@@ -1676,289 +1896,20 @@ A world we made our own little forest
       coverLyricsNext.textContent = nextItem ? nextItem.text : '♪';
     }
 
-    // Mobile Lockscreen & Car Bluetooth AVRCP Controls (Media Session API)
-    function updateMediaSessionMetadata(track) {
-      if (!('mediaSession' in navigator) || !track) return;
-
-      const trackCover = state.trackCovers[track.num];
-      const artwork = [];
-
-      if (trackCover && trackCover.url) {
-        artwork.push({ src: trackCover.url, sizes: '512x512', type: 'image/jpeg' });
-      } else if (state.hasCustomAlbumCover && customCoverImg.src) {
-        artwork.push({ src: customCoverImg.src, sizes: '512x512', type: 'image/png' });
-      } else {
-        const svgStr = getTrackSvgArtwork(track.num);
-        const svgDataUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgStr);
-        artwork.push({ src: svgDataUrl, sizes: '512x512', type: 'image/svg+xml' });
-      }
-
-      try {
-        navigator.mediaSession.metadata = new MediaMetadata({
-          title: `${track.code}. ${track.title} (${track.englishTitle})`,
-          artist: 'CASCADIA — 1st Album (English Edition)',
-          album: 'CASCADIA Tabletop Soundtrack',
-          artwork,
-        });
-      } catch (_) {}
-    }
-
-    function updateMediaSessionPositionState() {
-      if (!('mediaSession' in navigator) || typeof navigator.mediaSession.setPositionState !== 'function') {
-        return;
-      }
-      try {
-        if (state.playbackMode === 'file' && Number.isFinite(audioEl.duration) && audioEl.duration > 0) {
-          navigator.mediaSession.setPositionState({
-            duration: audioEl.duration,
-            playbackRate: audioEl.playbackRate || 1,
-            position: Math.min(audioEl.currentTime || 0, audioEl.duration),
-          });
-        } else if (state.playbackMode === 'synth') {
-          const track = ALBUM_TRACKS[state.currentIndex];
-          navigator.mediaSession.setPositionState({
-            duration: track.synthDuration,
-            playbackRate: 1,
-            position: Math.min(state.synthElapsed || 0, track.synthDuration),
-          });
+    function startLyricSyncLoop() {
+      stopLyricSyncLoop();
+      state.lyricSyncTimer = setInterval(() => {
+        if (!state.isPlaying || !state.showCoverLyrics) return;
+        if (state.playbackMode === 'file' && Number.isFinite(audioEl.currentTime)) {
+          updateCoverLyricsOverlay(audioEl.currentTime, audioEl.duration);
         }
-      } catch (_) {}
+      }, 100);
     }
 
-    function setupMediaSessionHandlers() {
-      if (!('mediaSession' in navigator)) return;
-
-      const actionHandlers = [
-        ['play', () => {
-          state.userPaused = false;
-          if (!state.isPlaying) togglePlayPause();
-        }],
-        ['pause', () => {
-          // Ignore transient Bluetooth AVRCP pause pulses emitted right as screen turns off
-          if (document.visibilityState === 'hidden' && !state.userPaused && state.isPlaying) {
-            scheduleBluetoothResume();
-            return;
-          }
-          state.userPaused = true;
-          if (state.isPlaying) togglePlayPause();
-        }],
-        ['stop', () => {
-          state.userPaused = true;
-          if (state.isPlaying) togglePlayPause();
-        }],
-        ['previoustrack', () => playPreviousTrack()],
-        ['nexttrack', () => playNextTrack()],
-        ['seekbackward', (details) => {
-          const offset = details?.seekOffset || 10;
-          if (state.playbackMode === 'file') {
-            audioEl.currentTime = Math.max(0, audioEl.currentTime - offset);
-          } else {
-            state.synthElapsed = Math.max(0, state.synthElapsed - offset);
-          }
-          updateMediaSessionPositionState();
-        }],
-        ['seekforward', (details) => {
-          const offset = details?.seekOffset || 10;
-          if (state.playbackMode === 'file' && Number.isFinite(audioEl.duration)) {
-            audioEl.currentTime = Math.min(audioEl.duration, audioEl.currentTime + offset);
-          } else {
-            const track = ALBUM_TRACKS[state.currentIndex];
-            state.synthElapsed = Math.min(track.synthDuration, state.synthElapsed + offset);
-          }
-          updateMediaSessionPositionState();
-        }],
-        ['seekto', (details) => {
-          if (details && typeof details.seekTime === 'number') {
-            if (state.playbackMode === 'file') {
-              audioEl.currentTime = details.seekTime;
-            } else {
-              state.synthElapsed = details.seekTime;
-            }
-            updateMediaSessionPositionState();
-          }
-        }],
-      ];
-
-      actionHandlers.forEach(([action, handler]) => {
-        try {
-          navigator.mediaSession.setActionHandler(action, handler);
-        } catch (_) {}
-      });
-    }
-
-    // Resilient resume helper when Car Bluetooth or mobile OS pauses audio upon screen lock
-    function scheduleBluetoothResume() {
-      state.btResumeTimers.forEach((id) => clearTimeout(id));
-      state.btResumeTimers = [];
-
-      [80, 300, 750].forEach((delay) => {
-        const timerId = setTimeout(() => {
-          if (!state.userPaused && state.isPlaying && state.playbackMode === 'file' && audioEl.paused && !audioEl.ended) {
-            audioEl.play().then(() => {
-              if ('mediaSession' in navigator) {
-                navigator.mediaSession.playbackState = 'playing';
-              }
-            }).catch(() => {});
-          }
-        }, delay);
-        state.btResumeTimers.push(timerId);
-      });
-    }
-
-    // Render 10-track list with per-row drag-and-drop & cover upload
-    function renderTracklist() {
-      tracklistContainer.innerHTML = '';
-
-      ALBUM_TRACKS.forEach((track, idx) => {
-        const isCurrent = idx === state.currentIndex;
-        const { audioSrc, hasPureAudio, hasVideo, label } = getTrackPlaybackSources(track.num);
-        const hasAudio = Boolean(audioSrc);
-        const trackCover = state.trackCovers[track.num];
-
-        const row = document.createElement('div');
-        row.className = `group relative px-4 sm:px-5 py-3.5 flex items-center gap-3.5 transition cursor-pointer ${
-          isCurrent ? 'bg-pinegold-500/12' : 'hover:bg-white/[0.03]'
-        }`;
-
-        const thumbHtml =
-          trackCover && trackCover.url
-            ? `<img src="${trackCover.url}" alt="${escapeHtml(track.title)}" class="w-full h-full object-cover" />`
-            : getTrackSvgArtwork(track.num);
-
-        row.innerHTML = `
-          <div
-            class="relative w-11 h-11 rounded-lg overflow-hidden border ${
-              isCurrent ? 'border-pinegold-400' : 'border-white/15'
-            } shrink-0 bg-forest-950"
-          >
-            ${thumbHtml}
-          </div>
-
-          <div class="min-w-0 flex-1">
-            <div class="flex items-center gap-2">
-              <span class="font-mono text-xs font-semibold ${
-                isCurrent ? 'text-pinegold-300' : 'text-stone-400'
-              }">${track.code}</span>
-              <h3 class="text-sm font-semibold truncate ${
-                isCurrent ? 'text-pinegold-300' : 'text-stone-100 group-hover:text-pinegold-300'
-              }">
-                ${escapeHtml(track.title)}
-              </h3>
-              ${
-                track.num === 7
-                  ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-pinegold-500/20 text-pinegold-300 border border-pinegold-400/30 font-semibold shrink-0">TITLE</span>'
-                  : ''
-              }
-              ${
-                track.num === 10
-                  ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 font-semibold shrink-0">BONUS TRACK</span>'
-                  : ''
-              }
-            </div>
-            <div class="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-stone-400">
-              <span class="truncate">${escapeHtml(track.englishTitle)}</span>
-              <span>•</span>
-              <span>${escapeHtml(track.genre)}</span>
-              <span>•</span>
-              <span class="${hasPureAudio ? 'text-emerald-300 font-medium' : hasVideo ? 'text-sky-300 font-medium' : 'text-stone-500'}">
-                ${hasAudio ? escapeHtml(label) : 'Synth Preview'}
-              </span>
-            </div>
-          </div>
-        `;
-
-        row.addEventListener('click', () => {
-          selectTrack(idx, true);
-        });
-
-        tracklistContainer.appendChild(row);
-      });
-    }
-
-    // Render Lyrics & Liner Notes
-    function renderLyricsAndNotes(track) {
-      lyricsPanelHeading.textContent = `${track.code}. ${track.title}`;
-      lyricsPanelSub.textContent = `${track.englishTitle} • ${track.genre} (${track.kind})`;
-
-      const textSizeClass = state.largeLyrics ? 'text-base sm:text-lg leading-relaxed' : 'text-sm leading-relaxed';
-
-      let html = `
-        <div class="rounded-xl border border-pinegold-400/20 bg-forest-950/60 p-4 space-y-2">
-          <div class="text-[11px] font-mono uppercase tracking-wider text-pinegold-300">Scoring &amp; Theme Liner Notes</div>
-          <p class="text-xs sm:text-sm text-stone-200 leading-relaxed">${escapeHtml(track.ruleNote)}</p>
-          <p class="text-xs text-stone-400 leading-relaxed">${escapeHtml(track.linerNote)}</p>
-        </div>
-      `;
-
-      if (track.lyrics) {
-        const formattedLyrics = track.lyrics
-          .split('\n')
-          .map((line) => {
-            const trimmed = line.trim();
-            if (!trimmed) return '<div class="h-3"></div>';
-            if (/^\[.+\]$/.test(trimmed)) {
-              return `<div class="pt-2 pb-1 font-mono text-xs font-semibold uppercase tracking-wider text-pinegold-400">${escapeHtml(trimmed)}</div>`;
-            }
-            return `<p class="text-stone-100 ${textSizeClass}">${escapeHtml(trimmed)}</p>`;
-          })
-          .join('');
-
-        html += `<div class="space-y-0.5 pt-1">${formattedLyrics}</div>`;
-      } else {
-        html += `
-          <div class="rounded-xl border border-dashed border-white/10 p-6 text-center space-y-2">
-            <p class="text-sm font-medium text-stone-300">Instrumental Composition</p>
-            <p class="text-xs text-stone-400">Sit back, place your habitat tiles, and enjoy the acoustic atmosphere.</p>
-          </div>
-        `;
-      }
-
-      lyricsBody.innerHTML = html;
-    }
-
-    function escapeHtml(str) {
-      return String(str || '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
-    }
-
-    // UI Synchronization Functions
-    function updatePlayPauseUI() {
-      if (state.isPlaying) {
-        iconPlay.classList.add('hidden');
-        iconPause.classList.remove('hidden');
-        if ('mediaSession' in navigator) {
-          navigator.mediaSession.playbackState = 'playing';
-        }
-      } else {
-        iconPlay.classList.remove('hidden');
-        iconPause.classList.add('hidden');
-        if ('mediaSession' in navigator) {
-          navigator.mediaSession.playbackState = 'paused';
-        }
-      }
-      updateMediaSessionPositionState();
-    }
-
-    function updateSourceBadge(track) {
-      const { audioSrc, hasPureAudio, hasVideo } = getTrackPlaybackSources(track.num);
-      if (audioSrc) {
-        if (hasPureAudio && hasVideo) {
-          nowPlayingSourceBadge.textContent = 'Pure Audio + MP4 Cover';
-        } else if (hasPureAudio) {
-          nowPlayingSourceBadge.textContent = 'Pure Audio (Background Ready)';
-        } else {
-          nowPlayingSourceBadge.textContent = 'MP4 Video Audio';
-        }
-        nowPlayingSourceBadge.className =
-          'text-[11px] px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-400/30 font-medium';
-      } else {
-        nowPlayingSourceBadge.textContent = 'Synth Preview Ready (No Local File)';
-        nowPlayingSourceBadge.className =
-          'text-[11px] px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-400/30 font-medium';
+    function stopLyricSyncLoop() {
+      if (state.lyricSyncTimer) {
+        clearInterval(state.lyricSyncTimer);
+        state.lyricSyncTimer = null;
       }
     }
 
@@ -2641,6 +2592,7 @@ A world we made our own little forest
             state.isPlaying = true;
             updatePlayPauseUI();
           }
+          startLyricSyncLoop();
           syncVisualVideoPlayback(true);
         }
       });
@@ -2653,6 +2605,7 @@ A world we made our own little forest
         }
         if (state.playbackMode === 'file' && state.isPlaying && !audioEl.ended) {
           state.isPlaying = false;
+          stopLyricSyncLoop();
           syncVisualVideoPlayback(false);
           updatePlayPauseUI();
         }
@@ -2660,6 +2613,7 @@ A world we made our own little forest
 
       audioEl.addEventListener('ended', () => {
         if (state.playbackMode === 'file') {
+          stopLyricSyncLoop();
           handleTrackEnded();
         }
       });
