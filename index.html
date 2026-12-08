@@ -128,41 +128,6 @@
   <!-- Dedicated Pure Audio Engine: plays MP3/M4A/WAV so screen-off & Car Bluetooth never suspend -->
   <audio id="audioEngine" preload="metadata" playsinline></audio>
 
-  <!-- Hidden file inputs for bulk audio/video, custom artwork, and per-track media -->
-  <input
-    id="bulkAudioInput"
-    type="file"
-    accept=".mp3,.m4a,.wav,.ogg,.flac,.mp4,.m4v,.webm,audio/*,video/mp4,video/webm"
-    multiple
-    webkitdirectory
-    class="hidden"
-  />
-  <input
-    id="multiAudioInput"
-    type="file"
-    accept=".mp3,.m4a,.wav,.ogg,.flac,.mp4,.m4v,.webm,audio/*,video/mp4,video/webm"
-    multiple
-    class="hidden"
-  />
-  <input
-    id="coverUploadInput"
-    type="file"
-    accept="image/*"
-    class="hidden"
-  />
-  <input
-    id="singleTrackAudioInput"
-    type="file"
-    accept=".mp3,.m4a,.wav,.ogg,.flac,.mp4,.m4v,.webm,audio/*,video/mp4,video/webm"
-    class="hidden"
-  />
-  <input
-    id="singleTrackCoverInput"
-    type="file"
-    accept="image/*"
-    class="hidden"
-  />
-
   <!-- Toast / Status Notification Banner -->
   <div
     id="toastBanner"
@@ -198,56 +163,14 @@
           </svg>
           <span id="wakeLockLabel">Screen On: Off</span>
         </button>
-        <button
-          id="btnLoadFiles"
-          type="button"
-          class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-pinegold-500 hover:bg-pinegold-400 text-forest-950 transition shadow-lg shadow-pinegold-500/15 flex items-center gap-1.5"
-        >
-          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-            <polyline points="17 8 12 3 7 8" />
-            <line x1="12" y1="3" x2="12" y2="15" />
-          </svg>
-          <span>Load Audio Files</span>
-        </button>
-        <button
-          id="btnLoadFolder"
-          type="button"
-          class="px-3 py-2 rounded-lg text-xs sm:text-sm font-medium bg-forest-800/90 hover:bg-forest-700 text-stone-200 border border-pinegold-400/25 transition flex items-center gap-1.5"
-          title="Select a folder containing audio files"
-        >
-          <svg class="w-4 h-4 text-pinegold-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
-          </svg>
-          <span>Folder</span>
-        </button>
-        <button
-          id="btnResetAll"
-          type="button"
-          class="px-3 py-2 rounded-lg text-xs sm:text-sm font-medium bg-slatewild-850/90 hover:bg-slatewild-800 text-stone-300 border border-white/10 transition"
-          title="Clear loaded local audio files & custom cover"
-        >
-          Reset Media
-        </button>
       </div>
     </header>
 
-    <!-- Album Header & Bulk Dropzone -->
+    <!-- Album Header -->
     <section
       id="bulkDropzone"
       class="relative rounded-2xl border border-pinegold-400/25 bg-forest-900/75 backdrop-blur-md p-5 sm:p-7 shadow-2xl transition-all"
     >
-      <!-- Drop overlay when dragging files -->
-      <div
-        id="dropOverlay"
-        class="hidden absolute inset-0 z-20 rounded-2xl border-2 border-dashed border-pinegold-400 bg-forest-950/90 backdrop-blur-sm flex-col items-center justify-center text-center p-6 pointer-events-none"
-      >
-        <p class="text-base sm:text-lg font-semibold text-pinegold-300">Drop MP3 / M4A / MP4 / Cover Files Here</p>
-        <p class="text-xs sm:text-sm text-stone-300 mt-1">
-          Pure audio (MP3/M4A/WAV) pairs with MP4 cover artwork automatically by number (01–10)
-        </p>
-      </div>
-
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center">
         <!-- Album Artwork Slot -->
         <div class="lg:col-span-4 flex flex-col items-center">
@@ -532,6 +455,27 @@
 
           <div>
             <h1 class="font-display text-2xl sm:text-4xl font-bold tracking-wide text-stone-50">
+                ♪
+              </p>
+            </div>
+          </div>
+          <span id="coverStatusText" class="mt-2.5 text-[11px] text-stone-400 text-center">
+            Track 01 Artwork Active
+          </span>
+        </div>
+
+        <!-- Album Metadata -->
+        <div class="lg:col-span-8 space-y-4">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-pinegold-500/15 border border-pinegold-400/30 text-pinegold-300 text-xs font-semibold tracking-wider uppercase">
+            <span>1st Album • English Edition</span>
+            <span class="text-pinegold-400/60">•</span>
+            <span id="headerTrackCount">10 Tracks</span>
+            <span class="text-pinegold-400/60">•</span>
+            <span id="loadedCountBadge" class="text-emerald-300">0 / 10 Audio Loaded</span>
+          </div>
+
+          <div>
+            <h1 class="font-display text-2xl sm:text-4xl font-bold tracking-wide text-stone-50">
               CASCADIA — 1ST ALBUM <span class="text-pinegold-400">(ENGLISH EDITION)</span>
             </h1>
             <p class="mt-1.5 text-sm sm:text-base text-stone-300 font-normal">
@@ -539,29 +483,8 @@
             </p>
           </div>
 
-          <!-- Bulk Dropzone Box -->
-          <div
-            class="rounded-xl border border-dashed border-pinegold-400/35 bg-forest-950/65 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-          >
-            <div class="space-y-1">
-              <p class="text-sm font-semibold text-stone-100 flex items-center gap-2">
-                <span class="w-2 h-2 rounded-full bg-pinegold-400"></span>
-                <span>Smart Track Matcher Dropzone</span>
-              </p>
-              <p class="text-xs text-stone-400 leading-relaxed">
-                Upload <strong class="text-emerald-300">pure audio (<span class="font-mono">01.mp3</span>–<span class="font-mono">10.mp3</span> / <span class="font-mono">.m4a</span>)</strong> alongside <span class="font-mono text-pinegold-300">01.mp4</span>–<span class="font-mono text-pinegold-300">10.mp4</span>.
-                Pure audio drives uninterrupted background &amp; Car Bluetooth playback while paired MP4 files display each track’s cover art.
-              </p>
-            </div>
-            <div class="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
-              <button
-                id="btnBulkSelect"
-                type="button"
-                class="w-full sm:w-auto px-4 py-2.5 rounded-lg text-xs font-semibold bg-forest-800 hover:bg-forest-700 text-pinegold-300 border border-pinegold-400/35 transition whitespace-nowrap"
-              >
-                Select Audio Files
-              </button>
-            </div>
+          <div class="rounded-xl border border-pinegold-400/20 bg-forest-950/55 p-4 text-xs sm:text-sm text-stone-300 leading-relaxed">
+            A 10-track musical journey through the Pacific Northwest wilderness—from the first breath of morning pine and the five iconic wildlife scoring songs to the grand orchestral finale above the treeline.
           </div>
         </div>
       </div>
@@ -577,8 +500,7 @@
         <div class="flex items-center gap-3.5 sm:gap-4 min-w-0 flex-1">
           <div
             id="nowPlayingArtBox"
-            title="Click to upload custom cover for this track"
-            class="w-16 h-16 sm:w-20 sm:h-20 rounded-xl overflow-hidden border border-pinegold-400/35 bg-forest-950 shrink-0 shadow-lg cursor-pointer hover:border-pinegold-400 transition"
+            class="w-16 h-16 sm:w-20 sm:h-20 rounded-xl overflow-hidden border border-pinegold-400/35 bg-forest-950 shrink-0 shadow-lg"
           ></div>
 
           <div class="min-w-0 flex-1">
@@ -1283,8 +1205,6 @@ A world we made our own little forest
       synthElapsed: 0,
       audioCtx: null,
       synthNodes: [],
-      pendingSingleTrackNum: null,
-      pendingSingleCoverTrackNum: null,
       wakeLockSentinel: null,
       keepScreenOn: false,
       btResumeTimers: [],
@@ -1329,14 +1249,6 @@ A world we made our own little forest
     const fontSizeLabel = document.getElementById('fontSizeLabel');
     const btnCopyLyrics = document.getElementById('btnCopyLyrics');
     const copyBtnLabel = document.getElementById('copyBtnLabel');
-
-    const bulkDropzone = document.getElementById('bulkDropzone');
-    const dropOverlay = document.getElementById('dropOverlay');
-    const bulkAudioInput = document.getElementById('bulkAudioInput');
-    const multiAudioInput = document.getElementById('multiAudioInput');
-    const coverUploadInput = document.getElementById('coverUploadInput');
-    const singleTrackAudioInput = document.getElementById('singleTrackAudioInput');
-    const singleTrackCoverInput = document.getElementById('singleTrackCoverInput');
 
     const customCoverImg = document.getElementById('customCoverImg');
     const trackCoverImg = document.getElementById('trackCoverImg');
@@ -1914,16 +1826,13 @@ A world we made our own little forest
             : getTrackSvgArtwork(track.num);
 
         row.innerHTML = `
-          <button
-            type="button"
-            data-action="upload-cover"
-            title="Click to upload custom cover for Track ${track.code}"
+          <div
             class="relative w-11 h-11 rounded-lg overflow-hidden border ${
               isCurrent ? 'border-pinegold-400' : 'border-white/15'
-            } shrink-0 bg-forest-950 focus:outline-none"
+            } shrink-0 bg-forest-950"
           >
             ${thumbHtml}
-          </button>
+          </div>
 
           <div class="min-w-0 flex-1">
             <div class="flex items-center gap-2">
@@ -1956,60 +1865,10 @@ A world we made our own little forest
               </span>
             </div>
           </div>
-
-          <button
-            type="button"
-            data-action="attach-audio"
-            class="px-2.5 py-1.5 rounded-lg text-[11px] font-medium border transition shrink-0 ${
-              hasAudio
-                ? 'bg-emerald-500/15 text-emerald-300 border-emerald-400/30 hover:bg-emerald-500/25'
-                : 'bg-forest-850 text-stone-300 border-white/10 hover:border-pinegold-400/35 hover:text-pinegold-300'
-            }"
-          >
-            ${hasAudio ? 'Replace' : 'Attach'}
-          </button>
         `;
 
-        row.addEventListener('click', (e) => {
-          const actionBtn = e.target.closest('[data-action]');
-          if (actionBtn) {
-            e.stopPropagation();
-            const action = actionBtn.getAttribute('data-action');
-            if (action === 'attach-audio') {
-              state.pendingSingleTrackNum = track.num;
-              singleTrackAudioInput.click();
-            } else if (action === 'upload-cover') {
-              state.pendingSingleCoverTrackNum = track.num;
-              singleTrackCoverInput.click();
-            }
-            return;
-          }
+        row.addEventListener('click', () => {
           selectTrack(idx, true);
-        });
-
-        row.addEventListener('dragover', (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          row.classList.add('ring-2', 'ring-pinegold-400', 'bg-pinegold-500/15');
-        });
-        row.addEventListener('dragleave', (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          row.classList.remove('ring-2', 'ring-pinegold-400', 'bg-pinegold-500/15');
-        });
-        row.addEventListener('drop', async (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          row.classList.remove('ring-2', 'ring-pinegold-400', 'bg-pinegold-500/15');
-          const files = Array.from(e.dataTransfer?.files || []);
-          if (!files.length) return;
-          for (const file of files) {
-            if (file.type.startsWith('image/')) {
-              await assignCoverFileToTrack(track.num, file);
-            } else {
-              await assignAudioFileToTrack(track.num, file, true);
-            }
-          }
         });
 
         tracklistContainer.appendChild(row);
@@ -2724,98 +2583,6 @@ A world we made our own little forest
           state.playbackMode === 'file' ? audioEl.duration : ALBUM_TRACKS[state.currentIndex].synthDuration
         );
         showToast(`Cover Subtitles: ${state.showCoverLyrics ? 'On' : 'Off'}`);
-      });
-
-      document.getElementById('btnChangeTrackCover').addEventListener('click', () => {
-        state.pendingSingleCoverTrackNum = ALBUM_TRACKS[state.currentIndex].num;
-        singleTrackCoverInput.click();
-      });
-
-      document.getElementById('btnChangeCover').addEventListener('click', () => {
-        coverUploadInput.click();
-      });
-
-      nowPlayingArtBox.addEventListener('click', () => {
-        state.pendingSingleCoverTrackNum = ALBUM_TRACKS[state.currentIndex].num;
-        singleTrackCoverInput.click();
-      });
-
-      document.getElementById('btnLoadFiles').addEventListener('click', () => multiAudioInput.click());
-      document.getElementById('btnBulkSelect').addEventListener('click', () => multiAudioInput.click());
-      document.getElementById('btnLoadFolder').addEventListener('click', () => bulkAudioInput.click());
-
-      multiAudioInput.addEventListener('change', (e) => {
-        handleBulkFiles(e.target.files);
-        e.target.value = '';
-      });
-
-      bulkAudioInput.addEventListener('change', (e) => {
-        handleBulkFiles(e.target.files);
-        e.target.value = '';
-      });
-
-      coverUploadInput.addEventListener('change', (e) => {
-        const file = e.target.files?.[0];
-        if (file) setAlbumCoverFile(file);
-        e.target.value = '';
-      });
-
-      singleTrackAudioInput.addEventListener('change', (e) => {
-        const file = e.target.files?.[0];
-        if (file && state.pendingSingleTrackNum) {
-          assignAudioFileToTrack(state.pendingSingleTrackNum, file, true);
-        }
-        state.pendingSingleTrackNum = null;
-        e.target.value = '';
-      });
-
-      singleTrackCoverInput.addEventListener('change', (e) => {
-        const file = e.target.files?.[0];
-        if (file && state.pendingSingleCoverTrackNum) {
-          assignCoverFileToTrack(state.pendingSingleCoverTrackNum, file);
-        }
-        state.pendingSingleCoverTrackNum = null;
-        e.target.value = '';
-      });
-
-      document.getElementById('btnResetAll').addEventListener('click', async () => {
-        audioEl.pause();
-        audioEl.removeAttribute('src');
-        videoVisualEl.pause();
-        videoVisualEl.removeAttribute('src');
-        stopSynthPreview();
-        state.userPaused = true;
-        state.isPlaying = false;
-        state.loadedFiles = {};
-        state.trackCovers = {};
-        state.hasCustomAlbumCover = false;
-        state.albumCoverName = '';
-        await clearAllMediaDB();
-        updatePlayPauseUI();
-        updateLoadedCountBadge();
-        selectTrack(state.currentIndex, false);
-        showToast('Cleared locally uploaded media');
-      });
-
-      // Bulk Dropzone Drag & Drop
-      bulkDropzone.addEventListener('dragover', (e) => {
-        e.preventDefault();
-        dropOverlay.classList.remove('hidden');
-        dropOverlay.classList.add('flex');
-      });
-
-      bulkDropzone.addEventListener('dragleave', (e) => {
-        if (!bulkDropzone.contains(e.relatedTarget)) {
-          dropOverlay.classList.add('hidden');
-          dropOverlay.classList.remove('flex');
-        }
-      });
-
-      bulkDropzone.addEventListener('drop', async (e) => {
-        e.preventDefault();
-        dropOverlay.classList.add('hidden');
-        dropOverlay.classList.remove('flex');
-        await handleBulkFiles(e.dataTransfer?.files);
       });
 
       btnFontSize.addEventListener('click', () => {
