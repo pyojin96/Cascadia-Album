@@ -151,6 +151,33 @@
         <span>CASCADIA TABLETOP SOUNDTRACK ARCHIVE</span>
       </div>
       <div class="flex flex-wrap items-center gap-2">
+        <!-- Album Edition Switcher -->
+        <div
+          role="tablist"
+          aria-label="Select Album Edition"
+          class="inline-flex items-center rounded-lg bg-forest-950/90 border border-pinegold-400/30 p-1 text-xs font-semibold"
+        >
+          <button
+            id="btnEditionEnglish"
+            type="button"
+            role="tab"
+            aria-selected="true"
+            class="px-3 py-1.5 rounded-md bg-pinegold-500 text-forest-950 shadow transition"
+          >
+            1st Album (English)
+          </button>
+          <button
+            id="btnEditionForest"
+            type="button"
+            role="tab"
+            aria-selected="false"
+            class="px-3 py-1.5 rounded-md text-stone-300 hover:text-emerald-300 transition flex items-center gap-1.5"
+          >
+            <span>Forest Edition</span>
+            <span class="text-[10px] opacity-80">(숲속 버전)</span>
+          </button>
+        </div>
+
         <button
           id="btnWakeLock"
           type="button"
@@ -421,7 +448,7 @@
         <!-- Album Metadata -->
         <div class="lg:col-span-8 space-y-4">
           <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-pinegold-500/15 border border-pinegold-400/30 text-pinegold-300 text-xs font-semibold tracking-wider uppercase">
-            <span>1st Album • English Edition</span>
+            <span id="headerEditionBadge">1st Album • English Edition</span>
             <span class="text-pinegold-400/60">•</span>
             <span id="headerTrackCount">10 Tracks</span>
             <span class="text-pinegold-400/60">•</span>
@@ -429,15 +456,15 @@
           </div>
 
           <div>
-            <h1 class="font-display text-2xl sm:text-4xl font-bold tracking-wide text-stone-50">
+            <h1 id="headerAlbumTitle" class="font-display text-2xl sm:text-4xl font-bold tracking-wide text-stone-50">
               CASCADIA — 1ST ALBUM <span class="text-pinegold-400">(ENGLISH EDITION)</span>
             </h1>
-            <p class="mt-1.5 text-sm sm:text-base text-stone-300 font-normal">
+            <p id="headerAlbumSubtitle" class="mt-1.5 text-sm sm:text-base text-stone-300 font-normal">
               Pacific Northwest Tabletop Soundtrack • Inspired by Habitat Tiles, Wildlife Scoring &amp; Nature Tokens
             </p>
           </div>
 
-          <div class="rounded-xl border border-pinegold-400/20 bg-forest-950/55 p-4 text-xs sm:text-sm text-stone-300 leading-relaxed">
+          <div id="headerAlbumDesc" class="rounded-xl border border-pinegold-400/20 bg-forest-950/55 p-4 text-xs sm:text-sm text-stone-300 leading-relaxed">
             A 10-track musical journey through the Pacific Northwest wilderness—from the first breath of morning pine and the five iconic wildlife scoring songs to the grand orchestral finale above the treeline.
           </div>
         </div>
@@ -618,17 +645,17 @@
 
     <!-- Main Two-Column Content: Tracklist (Left) & Lyrics/Liner Notes (Right) -->
     <main class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-      <!-- 10-Track List -->
+      <!-- Track List -->
       <section
         aria-label="Album Tracklist"
         class="lg:col-span-6 rounded-2xl border border-pinegold-400/20 bg-forest-900/75 backdrop-blur-md overflow-hidden shadow-xl"
       >
         <div class="px-5 py-4 border-b border-white/10 flex items-center justify-between">
           <div>
-            <h2 class="text-base sm:text-lg font-bold text-stone-50">Tracklist — English Edition</h2>
+            <h2 id="tracklistHeading" class="text-base sm:text-lg font-bold text-stone-50">Tracklist — English Edition</h2>
             <p class="text-xs text-stone-400">Click any track to play or inspect its lyrics &amp; scoring notes</p>
           </div>
-          <span class="font-mono text-xs text-pinegold-300 bg-pinegold-500/10 border border-pinegold-400/25 px-2.5 py-1 rounded-md">
+          <span id="tracklistRangeBadge" class="font-mono text-xs text-pinegold-300 bg-pinegold-500/10 border border-pinegold-400/25 px-2.5 py-1 rounded-md">
             01 – 10
           </span>
         </div>
@@ -686,43 +713,59 @@
 
   <script>
     /**
-     * Cascadia — 1st Album (English Edition) Data & Player Logic
-     * Dual-media slot per track:
-     * - Pure audio files (MP3/M4A/WAV/OGG/FLAC) always take priority on <audio> for lockscreen & Car Bluetooth
-     * - MP4 files stay paired as the visual cover video layer (and fallback audio if no pure audio file exists)
+     * Cascadia Dual-Edition Soundtrack Player
+     * Supports switching between:
+     * 1) 'english' -> 1st Album (English Edition) [10 Tracks]
+     * 2) 'forest'  -> Forest Edition (숲속 버전) [13 Ambient Nature & Wildlife Tracks]
      */
-    const ALBUM_TRACKS = [
-      {
-        num: 1,
-        code: '01',
-        title: 'Intro: Starting Habitat',
-        englishTitle: 'The First Breath of Pine',
-        genre: 'Ambient Classical',
-        kind: 'Instrumental',
-        keywords: ['intro', 'starting', 'habitat', 'first breath', 'pine'],
-        ruleNote:
-          'Opening quiet pine air, gentle piano harmonics, and the calm anticipation of laying the first starting habitat tile.',
-        linerNote:
-          'No lyrics — an instrumental overture setting the morning mist of the Pacific Northwest before the first tile is placed on the table.',
-        synthChord: [220.0, 277.18, 329.63, 440.0],
-        synthDuration: 90,
-        lyrics: null,
-      },
-      {
-        num: 2,
-        code: '02',
-        title: 'Pair of Bears (Eng Ver.)',
-        englishTitle: 'Where The Ferns Are Found',
-        genre: 'Indie Folk',
-        kind: 'Male Vocal',
-        keywords: ['pair', 'bears', 'bear', 'ferns', 'found'],
-        ruleNote:
-          'Inspired by bear scoring patterns that reward carefully paired bears while keeping other bears at a respectful distance.',
-        linerNote:
-          'Warm acoustic indie folk told from a male vocal perspective, celebrating patient placement and connecting rivers, forests, and wildlife.',
-        synthChord: [196.0, 246.94, 293.66, 392.0],
-        synthDuration: 120,
-        lyrics: `[Intro]
+    const ALBUM_EDITIONS = {
+      english: {
+        id: 'english',
+        badge: '1st Album • English Edition',
+        titleHtml: 'CASCADIA — 1ST ALBUM <span class="text-pinegold-400">(ENGLISH EDITION)</span>',
+        mediaSessionAlbum: 'CASCADIA — 1st Album (English Edition)',
+        subtitle: 'Pacific Northwest Tabletop Soundtrack • Inspired by Habitat Tiles, Wildlife Scoring & Nature Tokens',
+        description:
+          'A 10-track musical journey through the Pacific Northwest wilderness—from the first breath of morning pine and the five iconic wildlife scoring songs to the grand orchestral finale above the treeline.',
+        tracklistHeading: 'Tracklist — English Edition',
+        rangeLabel: '01 – 10',
+        coverCandidates: ['cover.png', 'cover.jpg', 'cover.webp'],
+        tracks: [
+          {
+            num: 1,
+            code: '01',
+            artKey: 'en_01',
+            title: 'Intro: Starting Habitat',
+            englishTitle: 'The First Breath of Pine',
+            genre: 'Ambient Classical',
+            kind: 'Instrumental',
+            exactFiles: [],
+            keywords: ['intro', 'starting', 'habitat', 'first breath', 'pine'],
+            ruleNote:
+              'Opening quiet pine air, gentle piano harmonics, and the calm anticipation of laying the first starting habitat tile.',
+            linerNote:
+              'No lyrics — an instrumental overture setting the morning mist of the Pacific Northwest before the first tile is placed on the table.',
+            synthChord: [220.0, 277.18, 329.63, 440.0],
+            synthDuration: 90,
+            lyrics: null,
+          },
+          {
+            num: 2,
+            code: '02',
+            artKey: 'en_02',
+            title: 'Pair of Bears (Eng Ver.)',
+            englishTitle: 'Where The Ferns Are Found',
+            genre: 'Indie Folk',
+            kind: 'Male Vocal',
+            exactFiles: [],
+            keywords: ['pair', 'bears', 'bear', 'ferns', 'found'],
+            ruleNote:
+              'Inspired by bear scoring patterns that reward carefully paired bears while keeping other bears at a respectful distance.',
+            linerNote:
+              'Warm acoustic indie folk told from a male vocal perspective, celebrating patient placement and connecting rivers, forests, and wildlife.',
+            synthChord: [196.0, 246.94, 293.66, 392.0],
+            synthDuration: 120,
+            lyrics: `[Intro]
 (Mmm, yeah)
 (Ooh)
 
@@ -760,22 +803,24 @@ A green paradise under the sun
 We find our perfect place at last
 In this green paradise
 That we have built with our own hands`,
-      },
-      {
-        num: 3,
-        code: '03',
-        title: 'Salmon Run (Eng Ver.)',
-        englishTitle: 'Silver Against the Current',
-        genre: 'Chamber Jazz Waltz',
-        kind: 'Female Vocal',
-        keywords: ['salmon', 'run', 'silver', 'current'],
-        ruleNote:
-          'Captures the thrill of extending an unbroken salmon run where longer connected chains push scores higher.',
-        linerNote:
-          'A lively 3/4 chamber jazz waltz with upright bass walk, piano sparkle, and bright female vocals chasing momentum upstream.',
-        synthChord: [261.63, 329.63, 392.0, 493.88],
-        synthDuration: 115,
-        lyrics: `[Verse 1]
+          },
+          {
+            num: 3,
+            code: '03',
+            artKey: 'en_03',
+            title: 'Salmon Run (Eng Ver.)',
+            englishTitle: 'Silver Against the Current',
+            genre: 'Chamber Jazz Waltz',
+            kind: 'Female Vocal',
+            exactFiles: [],
+            keywords: ['salmon', 'run', 'silver', 'current'],
+            ruleNote:
+              'Captures the thrill of extending an unbroken salmon run where longer connected chains push scores higher.',
+            linerNote:
+              'A lively 3/4 chamber jazz waltz with upright bass walk, piano sparkle, and bright female vocals chasing momentum upstream.',
+            synthChord: [261.63, 329.63, 392.0, 493.88],
+            synthDuration: 115,
+            lyrics: `[Verse 1]
 Up against the current we are moving strong
 Rushing waters calling singing out a song
 Scale after scale flashing under morning sun
@@ -816,22 +861,24 @@ Count up the scores and let the points collide!
 A wave of silver swimming proudly side by side!
 Never gonna stop we keep it moving fast!
 Building up a chain that is designed to last!`,
-      },
-      {
-        num: 4,
-        code: '04',
-        title: 'Solitary Hawk (Eng Ver.)',
-        englishTitle: 'Parallel Rivers',
-        genre: 'Lo-Fi City Pop',
-        kind: 'Female Vocal',
-        keywords: ['hawk', 'solitary', 'parallel', 'rivers'],
-        ruleNote:
-          'Reflects hawk scoring rules where birds thrive in open sky without neighboring or overlapping lines of sight.',
-        linerNote:
-          'Smooth lo-fi city pop glides above quiet midnight streets, turning solitude and non-adjacent spacing into calm confidence.',
-        synthChord: [246.94, 293.66, 369.99, 440.0],
-        synthDuration: 125,
-        lyrics: `[Verse 1]
+          },
+          {
+            num: 4,
+            code: '04',
+            artKey: 'en_04',
+            title: 'Solitary Hawk (Eng Ver.)',
+            englishTitle: 'Parallel Rivers',
+            genre: 'Lo-Fi City Pop',
+            kind: 'Female Vocal',
+            exactFiles: [],
+            keywords: ['hawk', 'solitary', 'parallel', 'rivers'],
+            ruleNote:
+              'Reflects hawk scoring rules where birds thrive in open sky without neighboring or overlapping lines of sight.',
+            linerNote:
+              'Smooth lo-fi city pop glides above quiet midnight streets, turning solitude and non-adjacent spacing into calm confidence.',
+            synthChord: [246.94, 293.66, 369.99, 440.0],
+            synthDuration: 125,
+            lyrics: `[Verse 1]
 Gliding slow above the concrete maze
 Lost within the quiet midnight haze
 Every street light paints a lonely grid
@@ -892,22 +939,24 @@ I am the hawk and I own the night
 (Silent orbit) just me and the sky
 Far from the ground, far from the crowd
 (I am home) inside this cloud`,
-      },
-      {
-        num: 5,
-        code: '05',
-        title: "Fox's Neighbors (Eng Ver.)",
-        englishTitle: "The Fox's Grand Gathering",
-        genre: 'Big Band Swing',
-        kind: 'Female Vocal',
-        keywords: ['fox', 'neighbors', 'neighbour', 'gathering', 'grand'],
-        ruleNote:
-          'Celebrates fox scoring cards that reward surrounding the fox with distinct neighboring wildlife species.',
-        linerNote:
-          'Upbeat big band swing full of lively camaraderie where every distinct neighbor adds color and points to the clearing.',
-        synthChord: [293.66, 349.23, 440.0, 523.25],
-        synthDuration: 118,
-        lyrics: `[Verse 1]
+          },
+          {
+            num: 5,
+            code: '05',
+            artKey: 'en_05',
+            title: "Fox's Neighbors (Eng Ver.)",
+            englishTitle: "The Fox's Grand Gathering",
+            genre: 'Big Band Swing',
+            kind: 'Female Vocal',
+            exactFiles: [],
+            keywords: ['fox', 'neighbors', 'neighbour', 'gathering', 'grand'],
+            ruleNote:
+              'Celebrates fox scoring cards that reward surrounding the fox with distinct neighboring wildlife species.',
+            linerNote:
+              'Upbeat big band swing full of lively camaraderie where every distinct neighbor adds color and points to the clearing.',
+            synthChord: [293.66, 349.23, 440.0, 523.25],
+            synthDuration: 118,
+            lyrics: `[Verse 1]
 Check the clearing, there's a crowd coming through
 I need every color, every shade, every hue
 Got a hawk on my right, got an elk in my sight
@@ -962,22 +1011,24 @@ There's no better spot in the whole wide place!
 (The more the merrier!)
 We're full up and we're just getting started!
 Thank you, my friends! Goodnight!`,
-      },
-      {
-        num: 6,
-        code: '06',
-        title: 'Line of Elk (Eng Ver.)',
-        englishTitle: 'Chain Of Thunder',
-        genre: 'Heartland Rock',
-        kind: 'Male Vocal',
-        keywords: ['elk', 'line', 'chain', 'thunder'],
-        ruleNote:
-          'Channels elk herd formations stretching across the open meadow in coordinated lines or connected clusters.',
-        linerNote:
-          'Driving heartland rock with striding rhythm and male vocals echoing hooves across wide sunlit valleys.',
-        synthChord: [174.61, 220.0, 261.63, 349.23],
-        synthDuration: 122,
-        lyrics: `[Verse 1]
+          },
+          {
+            num: 6,
+            code: '06',
+            artKey: 'en_06',
+            title: 'Line of Elk (Eng Ver.)',
+            englishTitle: 'Chain Of Thunder',
+            genre: 'Heartland Rock',
+            kind: 'Male Vocal',
+            exactFiles: [],
+            keywords: ['elk', 'line', 'chain', 'thunder'],
+            ruleNote:
+              'Channels elk herd formations stretching across the open meadow in coordinated lines or connected clusters.',
+            linerNote:
+              'Driving heartland rock with striding rhythm and male vocals echoing hooves across wide sunlit valleys.',
+            synthChord: [174.61, 220.0, 261.63, 349.23],
+            synthDuration: 122,
+            lyrics: `[Verse 1]
 The open trail is calling where the great herds run
 A million hooves are striking in the morning sun
 We move as one great river through the endless green
@@ -1006,22 +1057,24 @@ Long, long run
 Our line is never breaking away
 Long, long run
 Into the setting of the day`,
-      },
-      {
-        num: 7,
-        code: '07',
-        title: 'One More Nature Token (Eng Ver.)',
-        englishTitle: 'The Empty Slot',
-        genre: 'Modern Pop Ballad',
-        kind: 'Vocal',
-        keywords: ['pinecone', 'nature', 'token', 'empty', 'slot', 'one more'],
-        ruleNote:
-          'Captures the dramatic tension of searching the market for just one more nature token (pinecone) to complete a crucial play.',
-        linerNote:
-          'Emotional modern pop ballad tracing the quiet ache of an unfilled spot on the board as the final turns approach.',
-        synthChord: [207.65, 261.63, 311.13, 392.0],
-        synthDuration: 140,
-        lyrics: `[Verse 1]
+          },
+          {
+            num: 7,
+            code: '07',
+            artKey: 'en_07',
+            title: 'One More Nature Token (Eng Ver.)',
+            englishTitle: 'The Empty Slot',
+            genre: 'Modern Pop Ballad',
+            kind: 'Vocal',
+            exactFiles: [],
+            keywords: ['pinecone', 'nature', 'token', 'empty', 'slot', 'one more'],
+            ruleNote:
+              'Captures the dramatic tension of searching the market for just one more nature token (pinecone) to complete a crucial play.',
+            linerNote:
+              'Emotional modern pop ballad tracing the quiet ache of an unfilled spot on the board as the final turns approach.',
+            synthChord: [207.65, 261.63, 311.13, 392.0],
+            synthDuration: 140,
+            lyrics: `[Verse 1]
 Across the forest spread out on the board
 My puzzle stays broken, searching for more
 The animals settle, they've found their place
@@ -1060,38 +1113,42 @@ In the end, you never arrived
 My forest is empty, nowhere to hide
 Just one pinecone...
 That's all that I needed...`,
-      },
-      {
-        num: 8,
-        code: '08',
-        title: 'Under the Landmarks',
-        englishTitle: 'Under the Midnight Stone',
-        genre: 'Modern Classical',
-        kind: 'Piano Solo',
-        keywords: ['landmark', 'landmarks', 'midnight', 'stone', 'piano'],
-        ruleNote:
-          'A reflective pause after crowning completed habitat corridors with monumental landmarks across the wild.',
-        linerNote:
-          'No lyrics — an expressive solo piano interlude evoking starlight over towering stone and forest landmarks.',
-        synthChord: [233.08, 293.66, 349.23, 466.16],
-        synthDuration: 110,
-        lyrics: null,
-      },
-      {
-        num: 9,
-        code: '09',
-        title: 'Outro: Final Ecosystem (Eng Ver.)',
-        englishTitle: "Doesn't Need a Name",
-        genre: 'Contemporary Indie Folk',
-        kind: 'Female Vocal',
-        keywords: ['outro', 'final', 'ecosystem', 'name', 'score'],
-        ruleNote:
-          'Final tallying and reflection on the living ecosystem built tile by tile, beyond wins or losses.',
-        linerNote:
-          'Gentle contemporary indie folk closing the vocal journey with warmth, gratitude, and quiet forest stillness.',
-        synthChord: [220.0, 261.63, 329.63, 392.0],
-        synthDuration: 130,
-        lyrics: `[Verse 1]
+          },
+          {
+            num: 8,
+            code: '08',
+            artKey: 'en_08',
+            title: 'Under the Landmarks',
+            englishTitle: 'Under the Midnight Stone',
+            genre: 'Modern Classical',
+            kind: 'Piano Solo',
+            exactFiles: [],
+            keywords: ['landmark', 'landmarks', 'midnight', 'stone', 'piano'],
+            ruleNote:
+              'A reflective pause after crowning completed habitat corridors with monumental landmarks across the wild.',
+            linerNote:
+              'No lyrics — an expressive solo piano interlude evoking starlight over towering stone and forest landmarks.',
+            synthChord: [233.08, 293.66, 349.23, 466.16],
+            synthDuration: 110,
+            lyrics: null,
+          },
+          {
+            num: 9,
+            code: '09',
+            artKey: 'en_09',
+            title: 'Outro: Final Ecosystem (Eng Ver.)',
+            englishTitle: "Doesn't Need a Name",
+            genre: 'Contemporary Indie Folk',
+            kind: 'Female Vocal',
+            exactFiles: [],
+            keywords: ['outro', 'final', 'ecosystem', 'name', 'score'],
+            ruleNote:
+              'Final tallying and reflection on the living ecosystem built tile by tile, beyond wins or losses.',
+            linerNote:
+              'Gentle contemporary indie folk closing the vocal journey with warmth, gratitude, and quiet forest stillness.',
+            synthChord: [220.0, 261.63, 329.63, 392.0],
+            synthDuration: 130,
+            lyrics: `[Verse 1]
 Across the landscape that we laid out here
 Take a quiet moment keep the forest near
 Every little piece the traces that we left
@@ -1118,27 +1175,280 @@ It's the answer that I always knew
 [Outro]
 A world we made our own little forest
 (Resting now)`,
+          },
+          {
+            num: 10,
+            code: '10',
+            artKey: 'en_10',
+            title: 'Above the Treeline (Bonus Track)',
+            englishTitle: 'Cascadia Orchestral Suite',
+            genre: 'Cinematic Nature Orchestra',
+            kind: 'Bonus Track • Instrumental',
+            exactFiles: [],
+            keywords: ['above', 'treeline', 'bonus', 'cascadia', 'orchestra', 'orchestral', 'suite'],
+            ruleNote:
+              'Bonus Track — Sweeping symphonic panorama rising above the alpine treeline, uniting all five Cascadia habitats and wildlife into one living horizon.',
+            linerNote:
+              'No lyrics — a bonus orchestral instrumental suite featuring soaring strings, French horns, woodwinds, and distant canyon percussion celebrating the vast wilderness of Cascadia.',
+            synthChord: [146.83, 220.0, 293.66, 369.99, 440.0],
+            synthDuration: 165,
+            lyrics: null,
+          },
+        ],
       },
-      {
-        num: 10,
-        code: '10',
-        title: 'Above the Treeline (Bonus Track)',
-        englishTitle: 'Cascadia Orchestral Suite',
-        genre: 'Cinematic Nature Orchestra',
-        kind: 'Bonus Track • Instrumental',
-        keywords: ['above', 'treeline', 'bonus', 'cascadia', 'orchestra', 'orchestral', 'suite'],
-        ruleNote:
-          'Bonus Track — Sweeping symphonic panorama rising above the alpine treeline, uniting all five Cascadia habitats and wildlife into one living horizon.',
-        linerNote:
-          'No lyrics — a bonus orchestral instrumental suite featuring soaring strings, French horns, woodwinds, and distant canyon percussion celebrating the vast wilderness of Cascadia.',
-        synthChord: [146.83, 220.0, 293.66, 369.99, 440.0],
-        synthDuration: 165,
-        lyrics: null,
+      forest: {
+        id: 'forest',
+        badge: 'Forest Edition • 숲속 버전',
+        titleHtml: 'CASCADIA — FOREST EDITION <span class="text-emerald-300">(숲속 버전)</span>',
+        mediaSessionAlbum: 'CASCADIA — Forest Edition (숲속 버전)',
+        subtitle: 'Deep Pacific Northwest Woodland Atmosphere • 13 Instrumental & Wildlife Soundscapes',
+        description:
+          '숲속의 고요한 새벽부터 밤하늘의 별빛, 그리고 캐스캐디아의 다섯 야생동물 테마까지 담은 13트랙 숲속 에디션입니다. 보드게임 플레이 배경음악이나 드라이브·휴식용으로 감상해 보세요.',
+        tracklistHeading: 'Tracklist — Forest Edition (숲속 버전)',
+        rangeLabel: '01 – 13',
+        coverCandidates: ['forest/cover.png', 'forest/cover.jpg', 'forest-cover.png', 'forest-cover.jpg', 'cover.png', 'cover.jpg'],
+        tracks: [
+          {
+            num: 1,
+            code: '01',
+            artKey: 'fo_01',
+            title: 'Dawn Over Sitka',
+            englishTitle: 'Morning Mist in the Spruce Canopy',
+            genre: 'Forest Ambient',
+            kind: 'Instrumental',
+            exactFiles: ['forest/01_Dawn Over Sitka.mp3', '01_Dawn Over Sitka.mp3'],
+            keywords: ['dawn', 'sitka'],
+            ruleNote:
+              'First light filtering through towering Sitka spruce needles as morning mist lifts off the quiet forest floor.',
+            linerNote:
+              '숲속 버전의 첫 번째 트랙 — 싯카 가문비나무 숲 위로 떠오르는 고요한 새벽빛과 맑은 아침 공기를 그린 연주곡입니다.',
+            synthChord: [220.0, 277.18, 329.63, 440.0],
+            synthDuration: 140,
+            lyrics: null,
+          },
+          {
+            num: 2,
+            code: '02',
+            artKey: 'fo_02',
+            title: 'Moss & Fern',
+            englishTitle: 'Emerald Forest Floor',
+            genre: 'Woodland Acoustic',
+            kind: 'Instrumental',
+            exactFiles: ['forest/02_Moss & Fern.mp3', '02_Moss & Fern.mp3'],
+            keywords: ['moss', 'fern'],
+            ruleNote:
+              'Soft acoustic textures inspired by lush carpets of Pacific Northwest moss and unfurling forest ferns.',
+            linerNote:
+              '촉촉한 이끼와 양치식물이 가득한 깊은 숲바닥의 포근한 숨결을 담은 어쿠스틱 연주곡입니다.',
+            synthChord: [196.0, 246.94, 293.66, 369.99],
+            synthDuration: 135,
+            lyrics: null,
+          },
+          {
+            num: 3,
+            code: '03',
+            artKey: 'fo_03',
+            title: 'Sunbeams Through the Canopy',
+            englishTitle: 'Golden Light in the Woods',
+            genre: 'Pastoral Chamber',
+            kind: 'Instrumental',
+            exactFiles: ['forest/03_Sunbeams Through the Canopy.mp3', '03_Sunbeams Through the Canopy.mp3'],
+            keywords: ['sunbeams', 'canopy'],
+            ruleNote:
+              'Warm shafts of sunlight piercing tall evergreen branches and illuminating newly placed forest corridors.',
+            linerNote:
+              '울창한 나뭇가지 사이로 쏟아지는 황금빛 햇살의 반짝임을 섬세하게 표현한 트랙입니다.',
+            synthChord: [246.94, 311.13, 369.99, 493.88],
+            synthDuration: 145,
+            lyrics: null,
+          },
+          {
+            num: 4,
+            code: '04',
+            artKey: 'fo_04',
+            title: 'Glacial Creek',
+            englishTitle: 'Crystal Mountain Stream',
+            genre: 'Nature Minimalism',
+            kind: 'Instrumental',
+            exactFiles: ['forest/04_Glacial Creek.mp3', '04_Glacial Creek.mp3'],
+            keywords: ['glacial', 'creek'],
+            ruleNote:
+              'Clear, rippling melodic patterns echoing snowmelt streams winding down from high mountain peaks.',
+            linerNote:
+              '만년설이 녹아 흐르는 차갑고 투명한 계곡물의 물결을 맑은 선율로 담아낸 곡입니다.',
+            synthChord: [261.63, 329.63, 392.0, 493.88],
+            synthDuration: 130,
+            lyrics: null,
+          },
+          {
+            num: 5,
+            code: '05',
+            artKey: 'fo_05',
+            title: 'Hoh Rainforest Drizzle',
+            englishTitle: 'Gentle Rain on Evergreen Leaves',
+            genre: 'Rainforest Ambient',
+            kind: 'Instrumental',
+            exactFiles: ['forest/05_Hoh Rainforest Drizzle.mp3', '05_Hoh Rainforest Drizzle.mp3'],
+            keywords: ['hoh', 'rainforest', 'drizzle'],
+            ruleNote:
+              'Delicate raindrop rhythms across temperate rainforest leaves in the Olympic Peninsula.',
+            linerNote:
+              '호(Hoh) 온대우림의 나뭇잎 위를 잔잔히 두드리는 가랑비와 안개 낀 숲의 정취를 담았습니다.',
+            synthChord: [174.61, 220.0, 261.63, 329.63],
+            synthDuration: 150,
+            lyrics: null,
+          },
+          {
+            num: 6,
+            code: '06',
+            artKey: 'fo_06',
+            title: 'Cedar & Woodsmoke',
+            englishTitle: 'Warmth of the Evening Camp',
+            genre: 'Warm Folk Instrumental',
+            kind: 'Instrumental',
+            exactFiles: ['forest/06_Cedar & Woodsmoke.mp3', '06_Cedar & Woodsmoke.mp3'],
+            keywords: ['cedar', 'woodsmoke'],
+            ruleNote:
+              'Rich cedarwood tones and comforting warmth as afternoon fades into tranquil woodland dusk.',
+            linerNote:
+              '삼나무 향기와 은은한 모닥불 연기처럼 따뜻하고 차분한 휴식을 전하는 연주곡입니다.',
+            synthChord: [196.0, 246.94, 293.66, 392.0],
+            synthDuration: 140,
+            lyrics: null,
+          },
+          {
+            num: 7,
+            code: '07',
+            artKey: 'fo_07',
+            title: 'Twilight Pines',
+            englishTitle: 'Dusk Over the Ridge',
+            genre: 'Nocturne Ambient',
+            kind: 'Instrumental',
+            exactFiles: ['forest/07_Twilight Pines.mp3', '07_Twilight Pines.mp3'],
+            keywords: ['twilight', 'pines'],
+            ruleNote:
+              'Deepening indigo skies settling over silent pine ridges as nocturnal forest stillness arrives.',
+            linerNote:
+              '해가 저물고 짙은 남빛 황혼이 소나무 능선 위로 내려앉는 고요한 저녁의 선율입니다.',
+            synthChord: [207.65, 261.63, 311.13, 392.0],
+            synthDuration: 138,
+            lyrics: null,
+          },
+          {
+            num: 8,
+            code: '08',
+            artKey: 'fo_08',
+            title: 'Under the Cascadia Stars',
+            englishTitle: 'Midnight Sky Above the Wilderness',
+            genre: 'Celestial Piano & Strings',
+            kind: 'Instrumental',
+            exactFiles: ['forest/08_Under the Cascadia Stars.mp3', '08_Under the Cascadia Stars.mp3'],
+            keywords: ['cascadia', 'stars'],
+            ruleNote:
+              'Expansive nocturnal harmonies beneath clear starry skies stretching over the entire habitat map.',
+            linerNote:
+              '불빛 없는 캐스캐디아 대자연의 밤하늘을 가득 수놓은 별빛을 바라보는 명상적인 트랙입니다.',
+            synthChord: [233.08, 293.66, 349.23, 466.16],
+            synthDuration: 155,
+            lyrics: null,
+          },
+          {
+            num: 9,
+            code: '09',
+            artKey: 'en_02',
+            title: 'Gentle Giant of the Woods (Bear)',
+            englishTitle: 'Wildlife Theme I — Grizzly Bear',
+            genre: 'Woodland Cello & Acoustic',
+            kind: 'Wildlife Theme • Instrumental',
+            exactFiles: ['forest/09_Gentle Giant of the Woods (Bear).mp3', '09_Gentle Giant of the Woods (Bear).mp3'],
+            keywords: ['gentle', 'giant', 'bear'],
+            ruleNote:
+              'Bear Wildlife Theme — Calm, grounded low strings capturing the quiet strength of bears roaming deep forests.',
+            linerNote:
+              '야생동물 테마 I (곰) — 깊은 숲속을 묵직하고 평화롭게 거니는 곰의 온화한 존재감을 담은 연주곡입니다.',
+            synthChord: [146.83, 220.0, 261.63, 329.63],
+            synthDuration: 145,
+            lyrics: null,
+          },
+          {
+            num: 10,
+            code: '10',
+            artKey: 'en_06',
+            title: 'Antlers in the Mist (Elk)',
+            englishTitle: 'Wildlife Theme II — Roosevelt Elk',
+            genre: 'Pastoral Horns & Strings',
+            kind: 'Wildlife Theme • Instrumental',
+            exactFiles: ['forest/10_Antlers in the Mist (Elk).mp3', '10_Antlers in the Mist (Elk).mp3'],
+            keywords: ['antlers', 'mist', 'elk'],
+            ruleNote:
+              'Elk Wildlife Theme — Noble, sweeping melodies evoking herds of elk moving gracefully through misty meadows.',
+            linerNote:
+              '야생동물 테마 II (엘크) — 아침 안개 자욱한 초원을 우아하게 가로지르는 엘크 무리의 기품을 표현했습니다.',
+            synthChord: [174.61, 220.0, 261.63, 349.23],
+            synthDuration: 148,
+            lyrics: null,
+          },
+          {
+            num: 11,
+            code: '11',
+            artKey: 'en_03',
+            title: 'Silver Run Upstream (Salmon)',
+            englishTitle: 'Wildlife Theme III — Chinook Salmon',
+            genre: 'Flowing Chamber Ensemble',
+            kind: 'Wildlife Theme • Instrumental',
+            exactFiles: ['forest/11_Silver Run Upstream (Salmon).mp3', '11_Silver Run Upstream (Salmon).mp3'],
+            keywords: ['silver', 'upstream', 'salmon'],
+            ruleNote:
+              'Salmon Wildlife Theme — Sparkling, continuous arpeggios tracing silver salmon leaping upstream through rushing currents.',
+            linerNote:
+              '야생동물 테마 III (연어) — 거센 물살을 거슬러 힘차게 도약하는 은빛 연어 떼의 생동감을 그린 곡입니다.',
+            synthChord: [261.63, 329.63, 392.0, 493.88],
+            synthDuration: 142,
+            lyrics: null,
+          },
+          {
+            num: 12,
+            code: '12',
+            artKey: 'en_04',
+            title: 'Wings Over the Canopy (Hawk)',
+            englishTitle: 'Wildlife Theme IV — Red-Tailed Hawk',
+            genre: 'Soaring Airy Ambient',
+            kind: 'Wildlife Theme • Instrumental',
+            exactFiles: ['forest/12_Wings Over the Canopy (Hawk).mp3', '12_Wings Over the Canopy (Hawk).mp3'],
+            keywords: ['wings', 'hawk'],
+            ruleNote:
+              'Hawk Wildlife Theme — High, open-sky harmonics gliding effortlessly above the forest treetops.',
+            linerNote:
+              '야생동물 테마 IV (매) — 울창한 숲의 수관 위 높은 하늘을 고요히 활공하는 매의 시선을 담았습니다.',
+            synthChord: [246.94, 293.66, 369.99, 440.0],
+            synthDuration: 144,
+            lyrics: null,
+          },
+          {
+            num: 13,
+            code: '13',
+            artKey: 'en_05',
+            title: 'Footsteps of the Quiet Fox (Fox)',
+            englishTitle: 'Wildlife Theme V — Red Fox',
+            genre: 'Playful Woodland Pizzicato',
+            kind: 'Wildlife Theme • Instrumental',
+            exactFiles: ['forest/13_Footsteps of the Quiet Fox (Fox).mp3', '13_Footsteps of the Quiet Fox (Fox).mp3'],
+            keywords: ['footsteps', 'quiet', 'fox'],
+            ruleNote:
+              'Fox Wildlife Theme — Light, curious woodland motifs following a red fox trotting softly among neighboring creatures.',
+            linerNote:
+              '야생동물 테마 V (여우) — 숲속 이웃들 사이를 가볍고 영리한 발걸음으로 누비는 붉은 여우의 테마곡입니다.',
+            synthChord: [293.66, 349.23, 440.0, 523.25],
+            synthDuration: 150,
+            lyrics: null,
+          },
+        ],
       },
-    ];
+    };
 
-    // Player & Application State
+    // Player & Application State (edition-aware media storage)
     const state = {
+      activeEdition: 'english', // 'english' | 'forest'
       currentIndex: 0,
       isPlaying: false,
       userPaused: true,
@@ -1148,13 +1458,16 @@ A world we made our own little forest
       volume: 0.8,
       isMuted: false,
       largeLyrics: false,
-      // trackNum -> { audio?: { url, name, isPureAudio: true }, video?: { url, name } }
-      loadedFiles: {},
-      trackCovers: {}, // trackNum -> { url: string, name: string, fromVideo?: boolean }
+      // editionId -> { trackNum -> { audio?: { url, name }, video?: { url, name } } }
+      loadedFiles: { english: {}, forest: {} },
+      // editionId -> { trackNum -> { url, name, fromVideo?: boolean } }
+      trackCovers: { english: {}, forest: {} },
       artworkViewMode: 'track', // 'track' | 'album'
       showCoverLyrics: true,
-      hasCustomAlbumCover: false,
-      albumCoverName: '',
+      albumCovers: {
+        english: { hasCustom: false, url: '', name: '' },
+        forest: { hasCustom: false, url: '', name: '' },
+      },
       synthTimer: null,
       synthElapsed: 0,
       lyricSyncTimer: null,
@@ -1165,6 +1478,24 @@ A world we made our own little forest
       btResumeTimers: [],
     };
 
+    function getCurrentEdition() {
+      return ALBUM_EDITIONS[state.activeEdition] || ALBUM_EDITIONS.english;
+    }
+
+    function getCurrentTracks() {
+      return getCurrentEdition().tracks;
+    }
+
+    function getEditionFiles() {
+      if (!state.loadedFiles[state.activeEdition]) state.loadedFiles[state.activeEdition] = {};
+      return state.loadedFiles[state.activeEdition];
+    }
+
+    function getEditionCovers() {
+      if (!state.trackCovers[state.activeEdition]) state.trackCovers[state.activeEdition] = {};
+      return state.trackCovers[state.activeEdition];
+    }
+
     // DOM Elements
     const audioEl = document.getElementById('audioEngine');
     const videoVisualEl = document.getElementById('videoVisualEl');
@@ -1172,6 +1503,16 @@ A world we made our own little forest
     const lyricsBody = document.getElementById('lyricsBody');
     const lyricsPanelHeading = document.getElementById('lyricsPanelHeading');
     const lyricsPanelSub = document.getElementById('lyricsPanelSub');
+
+    const btnEditionEnglish = document.getElementById('btnEditionEnglish');
+    const btnEditionForest = document.getElementById('btnEditionForest');
+    const headerEditionBadge = document.getElementById('headerEditionBadge');
+    const headerTrackCount = document.getElementById('headerTrackCount');
+    const headerAlbumTitle = document.getElementById('headerAlbumTitle');
+    const headerAlbumSubtitle = document.getElementById('headerAlbumSubtitle');
+    const headerAlbumDesc = document.getElementById('headerAlbumDesc');
+    const tracklistHeading = document.getElementById('tracklistHeading');
+    const tracklistRangeBadge = document.getElementById('tracklistRangeBadge');
 
     const nowPlayingTrackNum = document.getElementById('nowPlayingTrackNum');
     const nowPlayingSourceBadge = document.getElementById('nowPlayingSourceBadge');
@@ -1279,16 +1620,18 @@ A world we made our own little forest
     function updateMediaSessionMetadata(track) {
       if (!('mediaSession' in navigator) || !track) return;
       try {
-        const trackCover = state.trackCovers[track.num];
+        const edition = getCurrentEdition();
+        const trackCover = getEditionCovers()[track.num];
+        const albumCover = state.albumCovers[state.activeEdition];
         const artSrc =
           (trackCover && trackCover.url) ||
-          (state.hasCustomAlbumCover && customCoverImg.src) ||
+          (albumCover && albumCover.hasCustom && albumCover.url) ||
           '';
         const artwork = artSrc ? [{ src: artSrc, sizes: '512x512', type: 'image/png' }] : [];
         navigator.mediaSession.metadata = new MediaMetadata({
           title: `${track.code}. ${track.title}`,
           artist: 'Cascadia Soundtrack',
-          album: 'CASCADIA — 1st Album (English Edition)',
+          album: edition.mediaSessionAlbum,
           artwork,
         });
       } catch (_) {}
@@ -1297,10 +1640,11 @@ A world we made our own little forest
     function updateMediaSessionPositionState() {
       if (!('mediaSession' in navigator) || !('setPositionState' in navigator.mediaSession)) return;
       try {
+        const tracks = getCurrentTracks();
         const duration =
           state.playbackMode === 'file'
             ? audioEl.duration
-            : ALBUM_TRACKS[state.currentIndex]?.synthDuration || 0;
+            : tracks[state.currentIndex]?.synthDuration || 0;
         const position =
           state.playbackMode === 'file' ? audioEl.currentTime : state.synthElapsed || 0;
         if (Number.isFinite(duration) && duration > 0 && Number.isFinite(position) && position >= 0) {
@@ -1324,7 +1668,7 @@ A world we made our own little forest
             await audioEl.play().catch(() => {});
             syncVisualVideoPlayback(true);
           } else {
-            startSynthPreview(ALBUM_TRACKS[state.currentIndex], state.synthElapsed || 0);
+            startSynthPreview(getCurrentTracks()[state.currentIndex], state.synthElapsed || 0);
           }
         });
         navigator.mediaSession.setActionHandler('pause', () => {
@@ -1355,19 +1699,23 @@ A world we made our own little forest
       } catch (_) {}
     }
 
-    // Render interactive 10-track list
+    // Render interactive tracklist for the active edition
     function renderTracklist() {
       if (!tracklistContainer) return;
-      tracklistContainer.innerHTML = ALBUM_TRACKS.map((track, idx) => {
+      const tracks = getCurrentTracks();
+      const editionCovers = getEditionCovers();
+
+      tracklistContainer.innerHTML = tracks.map((track, idx) => {
         const isActive = idx === state.currentIndex;
         const { audioSrc } = getTrackPlaybackSources(track.num);
-        const trackCover = state.trackCovers[track.num];
+        const trackCover = editionCovers[track.num];
         const thumbHtml =
           trackCover && trackCover.url
             ? `<img src="${trackCover.url}" alt="${escapeHtml(track.title)}" class="w-full h-full object-cover" />`
-            : getTrackSvgArtwork(track.num);
+            : getTrackSvgArtwork(track);
 
-        const isBonus = track.num === 10;
+        const isBonus = state.activeEdition === 'english' && track.num === 10;
+        const isWildlife = state.activeEdition === 'forest' && track.num >= 9;
 
         return `
           <div
@@ -1402,6 +1750,11 @@ A world we made our own little forest
                 ${
                   isBonus
                     ? `<span class="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded bg-pinegold-500/20 text-pinegold-300 border border-pinegold-400/40">BONUS TRACK</span>`
+                    : ''
+                }
+                ${
+                  isWildlife
+                    ? `<span class="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-400/30">WILDLIFE</span>`
                     : ''
                 }
               </div>
@@ -1487,8 +1840,9 @@ A world we made our own little forest
     }
 
     // Resolve best audio source (Pure Audio preferred over MP4 fallback) + paired MP4 cover video
-    function getTrackPlaybackSources(trackNum) {
-      const slot = state.loadedFiles[trackNum];
+    function getTrackPlaybackSources(trackNum, editionId = state.activeEdition) {
+      const editionFiles = state.loadedFiles[editionId] || {};
+      const slot = editionFiles[trackNum];
       if (!slot) return { audioSrc: null, videoSrc: null, hasPureAudio: false, hasVideo: false, label: '' };
       const audioSrc = slot.audio ? slot.audio.url : slot.video ? slot.video.url : null;
       const videoSrc = slot.video ? slot.video.url : null;
@@ -1503,8 +1857,209 @@ A world we made our own little forest
             : '';
       return { audioSrc, videoSrc, hasPureAudio, hasVideo, label };
     }
+    // Bespoke per-track inline SVG cover artwork (supports both English & Forest editions)
+    function getTrackSvgArtwork(trackOrNum) {
+      const artKey =
+        typeof trackOrNum === 'object' && trackOrNum !== null
+          ? trackOrNum.artKey
+          : `en_${String(trackOrNum).padStart(2, '0')}`;
+      const labelCode =
+        typeof trackOrNum === 'object' && trackOrNum !== null
+          ? `${trackOrNum.code} • ${trackOrNum.title.toUpperCase()}`
+          : '';
 
-    // Screen Wake Lock (for in-car dashboard use)
+      const svgs = {
+        en_01: `<svg viewBox="0 0 200 200" class="w-full h-full block" role="img" aria-label="Track 01 Starting Habitat">
+          <defs><linearGradient id="t1g" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#0b2220"/><stop offset="60%" stop-color="#1d4940"/><stop offset="100%" stop-color="#d7a855"/></linearGradient></defs>
+          <rect width="200" height="200" fill="url(#t1g)"/>
+          <circle cx="100" cy="110" r="46" fill="#f6d98c" opacity="0.22"/>
+          <polygon points="100,48 136,69 136,111 100,132 64,111 64,69" fill="none" stroke="#f5d58b" stroke-width="2.5"/>
+          <polygon points="100,62 124,76 124,104 100,118 76,104 76,76" fill="#eab959" opacity="0.2"/>
+          <polygon points="18,185 45,105 72,185" fill="#081a14"/>
+          <polygon points="128,185 156,96 184,185" fill="#081a14"/>
+          <rect y="170" width="200" height="30" fill="#06120e"/>
+          <text x="100" y="189" text-anchor="middle" fill="#f5d58b" font-family="monospace" font-size="10" letter-spacing="2">01 • STARTING HABITAT</text>
+        </svg>`,
+        en_02: `<svg viewBox="0 0 200 200" class="w-full h-full block" role="img" aria-label="Bear Theme">
+          <defs><linearGradient id="t2g" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#0d261a"/><stop offset="100%" stop-color="#2c593b"/></linearGradient></defs>
+          <rect width="200" height="200" fill="url(#t2g)"/>
+          <circle cx="100" cy="86" r="54" fill="#eab959" opacity="0.16"/>
+          <path d="M0 148 Q50 132 100 145 T200 140 L200 200 L0 200 Z" fill="#0a1c13"/>
+          <g fill="#120c08">
+            <ellipse cx="66" cy="134" rx="22" ry="14"/><circle cx="84" cy="126" r="9"/><rect x="50" y="143" width="6" height="16" rx="2"/><rect x="72" y="143" width="6" height="16" rx="2"/>
+            <ellipse cx="136" cy="137" rx="19" ry="12"/><circle cx="120" cy="130" r="8"/><rect x="124" y="145" width="5" height="14" rx="2"/><rect x="144" y="145" width="5" height="14" rx="2"/>
+          </g>
+          <text x="100" y="189" text-anchor="middle" fill="#f5d58b" font-family="monospace" font-size="9" letter-spacing="1.4">${escapeHtml(labelCode || '02 • PAIR OF BEARS')}</text>
+        </svg>`,
+        en_03: `<svg viewBox="0 0 200 200" class="w-full h-full block" role="img" aria-label="Salmon Theme">
+          <defs><linearGradient id="t3g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#0b2a36"/><stop offset="100%" stop-color="#257a7c"/></linearGradient></defs>
+          <rect width="200" height="200" fill="url(#t3g)"/>
+          <path d="M0 115 Q50 85 100 115 T200 115 L200 200 L0 200 Z" fill="#0d424b" opacity="0.8"/>
+          <path d="M0 142 Q50 118 100 142 T200 142 L200 200 L0 200 Z" fill="#08272e"/>
+          <path d="M56 105 Q84 78 118 96 L128 84 L126 100 L136 108 L120 108 Q90 124 56 105 Z" fill="#f1a798"/>
+          <path d="M88 134 Q108 118 132 128 L139 120 L137 132 L144 137 L132 137 Q112 147 88 134 Z" fill="#e5eef0" opacity="0.9"/>
+          <text x="100" y="189" text-anchor="middle" fill="#bfeae2" font-family="monospace" font-size="9" letter-spacing="1.4">${escapeHtml(labelCode || '03 • SALMON RUN')}</text>
+        </svg>`,
+        en_04: `<svg viewBox="0 0 200 200" class="w-full h-full block" role="img" aria-label="Hawk Theme">
+          <defs><linearGradient id="t4g" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#14132b"/><stop offset="65%" stop-color="#2e2a57"/><stop offset="100%" stop-color="#5d4269"/></linearGradient></defs>
+          <rect width="200" height="200" fill="url(#t4g)"/>
+          <circle cx="144" cy="54" r="22" fill="#f5d58b" opacity="0.88"/>
+          <path d="M44 96 Q74 68 100 94 Q126 68 156 96 Q128 92 100 108 Q72 92 44 96 Z" fill="#0c0b1a" stroke="#f5d58b" stroke-width="1.5"/>
+          <rect y="168" width="200" height="32" fill="#0d0c1c"/>
+          <text x="100" y="189" text-anchor="middle" fill="#f5d58b" font-family="monospace" font-size="9" letter-spacing="1.4">${escapeHtml(labelCode || '04 • SOLITARY HAWK')}</text>
+        </svg>`,
+        en_05: `<svg viewBox="0 0 200 200" class="w-full h-full block" role="img" aria-label="Fox Theme">
+          <defs><linearGradient id="t5g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#2d190a"/><stop offset="100%" stop-color="#9e4c17"/></linearGradient></defs>
+          <rect width="200" height="200" fill="url(#t5g)"/>
+          <circle cx="100" cy="95" r="52" fill="#f5d58b" opacity="0.18"/>
+          <polygon points="62,62 84,84 62,102" fill="#d96b1f"/>
+          <polygon points="138,62 116,84 138,102" fill="#d96b1f"/>
+          <polygon points="64,86 136,86 100,144" fill="#ea7c25"/>
+          <polygon points="78,110 100,144 122,110 100,122" fill="#fff5e6"/>
+          <circle cx="88" cy="104" r="4" fill="#1a0d05"/><circle cx="112" cy="104" r="4" fill="#1a0d05"/><circle cx="100" cy="138" r="4.5" fill="#1a0d05"/>
+          <rect y="168" width="200" height="32" fill="#1e1006"/>
+          <text x="100" y="189" text-anchor="middle" fill="#f5d58b" font-family="monospace" font-size="8.8" letter-spacing="1.2">${escapeHtml(labelCode || "05 • FOX'S NEIGHBORS")}</text>
+        </svg>`,
+        en_06: `<svg viewBox="0 0 200 200" class="w-full h-full block" role="img" aria-label="Elk Theme">
+          <defs><linearGradient id="t6g" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#212d1d"/><stop offset="65%" stop-color="#695c2b"/><stop offset="100%" stop-color="#c9933b"/></linearGradient></defs>
+          <rect width="200" height="200" fill="url(#t6g)"/>
+          <path d="M0 148 Q100 132 200 146 L200 200 L0 200 Z" fill="#161b0e"/>
+          <g fill="#0e1109" stroke="#0e1109" stroke-linecap="round">
+            <ellipse cx="95" cy="126" rx="28" ry="14"/><path d="M118 120 L132 94 L144 97 L132 124 Z"/>
+            <rect x="74" y="135" width="5" height="22"/><rect x="86" y="136" width="5" height="21"/><rect x="106" y="135" width="5" height="22"/><rect x="116" y="135" width="5" height="21"/>
+            <path d="M134 94 L126 68 M128 80 L116 74 M130 74 L138 64 M140 96 L152 72 M146 84 L158 80" stroke-width="3" fill="none"/>
+          </g>
+          <text x="100" y="189" text-anchor="middle" fill="#f5d58b" font-family="monospace" font-size="9" letter-spacing="1.4">${escapeHtml(labelCode || '06 • LINE OF ELK')}</text>
+        </svg>`,
+        en_07: `<svg viewBox="0 0 200 200" class="w-full h-full block" role="img" aria-label="Track 07 One More Nature Token">
+          <defs><linearGradient id="t7g" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#140f1c"/><stop offset="60%" stop-color="#2c2438"/><stop offset="100%" stop-color="#6b4e23"/></linearGradient></defs>
+          <rect width="200" height="200" fill="url(#t7g)"/>
+          <circle cx="100" cy="96" r="56" fill="#eab959" opacity="0.22"/>
+          <ellipse cx="100" cy="96" rx="26" ry="38" fill="#c78828" stroke="#f5d58b" stroke-width="2.5"/>
+          <path d="M77 82 Q100 96 123 82 M74 98 Q100 112 126 98 M79 114 Q100 126 121 114" stroke="#5e3708" stroke-width="3" fill="none"/>
+          <line x1="100" y1="58" x2="100" y2="46" stroke="#f5d58b" stroke-width="3.5" stroke-linecap="round"/>
+          <rect y="168" width="200" height="32" fill="#100c16"/>
+          <text x="100" y="189" text-anchor="middle" fill="#f5d58b" font-family="monospace" font-size="9.5" letter-spacing="1.5">07 • NATURE TOKEN</text>
+        </svg>`,
+        en_08: `<svg viewBox="0 0 200 200" class="w-full h-full block" role="img" aria-label="Track 08 Under the Landmarks">
+          <defs><linearGradient id="t8g" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#09111f"/><stop offset="100%" stop-color="#1f344d"/></linearGradient></defs>
+          <rect width="200" height="200" fill="url(#t8g)"/>
+          <circle cx="54" cy="48" r="2" fill="#fff"/><circle cx="142" cy="36" r="1.8" fill="#fff"/><circle cx="164" cy="68" r="1.5" fill="#f5d58b"/><circle cx="88" cy="32" r="1.5" fill="#fff"/>
+          <polygon points="20,170 100,52 180,170" fill="#132233"/>
+          <polygon points="100,52 122,86 108,94 98,82 86,96 76,86" fill="#dce8f5" opacity="0.88"/>
+          <rect y="168" width="200" height="32" fill="#070e19"/>
+          <text x="100" y="189" text-anchor="middle" fill="#bfeae2" font-family="monospace" font-size="9.5" letter-spacing="1.5">08 • LANDMARKS</text>
+        </svg>`,
+        en_09: `<svg viewBox="0 0 200 200" class="w-full h-full block" role="img" aria-label="Track 09 Final Ecosystem">
+          <defs><linearGradient id="t9g" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#0e261f"/><stop offset="60%" stop-color="#2c5947"/><stop offset="100%" stop-color="#d99d43"/></linearGradient></defs>
+          <rect width="200" height="200" fill="url(#t9g)"/>
+          <g fill="none" stroke="#f5d58b" stroke-width="1.8" opacity="0.7">
+            <polygon points="100,46 122,59 122,85 100,98 78,85 78,59"/>
+            <polygon points="78,85 100,98 100,124 78,137 56,124 56,98"/>
+            <polygon points="122,85 144,98 144,124 122,137 100,124 100,98"/>
+          </g>
+          <rect y="168" width="200" height="32" fill="#091a14"/>
+          <text x="100" y="189" text-anchor="middle" fill="#f5d58b" font-family="monospace" font-size="9.5" letter-spacing="1.5">09 • FINAL ECOSYSTEM</text>
+        </svg>`,
+        en_10: `<svg viewBox="0 0 200 200" class="w-full h-full block" role="img" aria-label="Track 10 Above the Treeline Bonus Track">
+          <defs>
+            <linearGradient id="t10g" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#0b1f24"/>
+              <stop offset="50%" stop-color="#1d4d44"/>
+              <stop offset="100%" stop-color="#e3a844"/>
+            </linearGradient>
+          </defs>
+          <rect width="200" height="200" fill="url(#t10g)"/>
+          <circle cx="100" cy="92" r="58" fill="#f7da8c" opacity="0.28"/>
+          <polygon points="12,155 68,68 102,110 134,54 188,155" fill="#14332c"/>
+          <polygon points="134,54 150,82 138,88 131,80 122,90 116,82" fill="#f2f7f4" opacity="0.9"/>
+          <polygon points="68,68 82,92 71,97 65,90 58,98 52,92" fill="#f2f7f4" opacity="0.78"/>
+          <path d="M104 114 C94 132, 122 145, 92 168 L118 168 C134 146, 108 132, 114 114 Z" fill="#4fb3a8"/>
+          <g fill="none" stroke="#f5d58b" stroke-width="1.3" opacity="0.55">
+            <polygon points="100,26 116,35 116,53 100,62 84,53 84,35"/>
+          </g>
+          <rect y="168" width="200" height="32" fill="#071511"/>
+          <text x="100" y="189" text-anchor="middle" fill="#f5d58b" font-family="monospace" font-size="8.8" letter-spacing="1.2">10 • ABOVE THE TREELINE</text>
+        </svg>`,
+        fo_01: `<svg viewBox="0 0 200 200" class="w-full h-full block" role="img" aria-label="01 Dawn Over Sitka">
+          <defs><linearGradient id="f01g" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#172a36"/><stop offset="55%" stop-color="#3c6e63"/><stop offset="100%" stop-color="#f2be6b"/></linearGradient></defs>
+          <rect width="200" height="200" fill="url(#f01g)"/>
+          <circle cx="100" cy="118" r="44" fill="#ffe39f" opacity="0.55"/>
+          <polygon points="15,175 45,88 75,175" fill="#0b1f18"/>
+          <polygon points="60,175 98,74 136,175" fill="#0f2b21"/>
+          <polygon points="122,175 158,92 192,175" fill="#0b1f18"/>
+          <rect y="168" width="200" height="32" fill="#07140f"/>
+          <text x="100" y="189" text-anchor="middle" fill="#f5d58b" font-family="monospace" font-size="9" letter-spacing="1.4">01 • DAWN OVER SITKA</text>
+        </svg>`,
+        fo_02: `<svg viewBox="0 0 200 200" class="w-full h-full block" role="img" aria-label="02 Moss & Fern">
+          <defs><linearGradient id="f02g" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#0b2416"/><stop offset="100%" stop-color="#2c693e"/></linearGradient></defs>
+          <rect width="200" height="200" fill="url(#f02g)"/>
+          <path d="M55 165 Q72 110 102 65 M100 165 Q100 105 100 52 M145 165 Q128 110 98 65" stroke="#8ad996" stroke-width="3" fill="none" stroke-linecap="round"/>
+          <path d="M68 135 L52 125 M76 115 L58 104 M86 95 L70 84 M132 135 L148 125 M124 115 L142 104 M114 95 L130 84" stroke="#a6ebb0" stroke-width="2.2" stroke-linecap="round"/>
+          <rect y="168" width="200" height="32" fill="#07170e"/>
+          <text x="100" y="189" text-anchor="middle" fill="#a6ebb0" font-family="monospace" font-size="9.5" letter-spacing="1.6">02 • MOSS &amp; FERN</text>
+        </svg>`,
+        fo_03: `<svg viewBox="0 0 200 200" class="w-full h-full block" role="img" aria-label="03 Sunbeams Through the Canopy">
+          <defs><linearGradient id="f03g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#153827"/><stop offset="100%" stop-color="#4d7a42"/></linearGradient></defs>
+          <rect width="200" height="200" fill="url(#f03g)"/>
+          <polygon points="30,0 75,0 145,170 95,170" fill="#ffe699" opacity="0.22"/>
+          <polygon points="95,0 130,0 185,170 150,170" fill="#ffe699" opacity="0.16"/>
+          <rect x="24" y="0" width="14" height="170" fill="#0b1f15"/>
+          <rect x="162" y="0" width="16" height="170" fill="#0b1f15"/>
+          <rect y="168" width="200" height="32" fill="#081710"/>
+          <text x="100" y="189" text-anchor="middle" fill="#f5d58b" font-family="monospace" font-size="8.6" letter-spacing="1.1">03 • SUNBEAMS CANOPY</text>
+        </svg>`,
+        fo_04: `<svg viewBox="0 0 200 200" class="w-full h-full block" role="img" aria-label="04 Glacial Creek">
+          <defs><linearGradient id="f04g" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#0e2c38"/><stop offset="100%" stop-color="#2a828a"/></linearGradient></defs>
+          <rect width="200" height="200" fill="url(#f04g)"/>
+          <path d="M110 30 C82 72, 136 105, 76 168 L124 168 C154 110, 108 74, 126 30 Z" fill="#8be3e8" opacity="0.8"/>
+          <path d="M98 70 C88 86, 104 102, 92 120" stroke="#ffffff" stroke-width="2" fill="none" opacity="0.65"/>
+          <rect y="168" width="200" height="32" fill="#081d26"/>
+          <text x="100" y="189" text-anchor="middle" fill="#bfeae2" font-family="monospace" font-size="9.5" letter-spacing="1.6">04 • GLACIAL CREEK</text>
+        </svg>`,
+        fo_05: `<svg viewBox="0 0 200 200" class="w-full h-full block" role="img" aria-label="05 Hoh Rainforest Drizzle">
+          <defs><linearGradient id="f05g" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#132629"/><stop offset="100%" stop-color="#29524b"/></linearGradient></defs>
+          <rect width="200" height="200" fill="url(#f05g)"/>
+          <g stroke="#9fd8df" stroke-width="1.6" stroke-linecap="round" opacity="0.65">
+            <line x1="48" y1="36" x2="40" y2="62"/><line x1="88" y1="28" x2="80" y2="54"/><line x1="132" y1="40" x2="124" y2="66"/><line x1="164" y1="30" x2="156" y2="56"/>
+            <line x1="66" y1="88" x2="58" y2="114"/><line x1="112" y1="82" x2="104" y2="108"/><line x1="148" y1="92" x2="140" y2="118"/>
+          </g>
+          <rect y="168" width="200" height="32" fill="#0b181a"/>
+          <text x="100" y="189" text-anchor="middle" fill="#bfeae2" font-family="monospace" font-size="8.6" letter-spacing="1.1">05 • HOH RAINFOREST</text>
+        </svg>`,
+        fo_06: `<svg viewBox="0 0 200 200" class="w-full h-full block" role="img" aria-label="06 Cedar & Woodsmoke">
+          <defs><linearGradient id="f06g" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#241811"/><stop offset="100%" stop-color="#693b1e"/></linearGradient></defs>
+          <rect width="200" height="200" fill="url(#f06g)"/>
+          <circle cx="100" cy="116" r="42" fill="#f59e42" opacity="0.24"/>
+          <path d="M96 105 C84 82, 114 68, 98 42" stroke="#e6d5c3" stroke-width="2.5" fill="none" opacity="0.55" stroke-linecap="round"/>
+          <polygon points="100,96 86,134 114,134" fill="#f59e42"/>
+          <polygon points="100,108 92,134 108,134" fill="#ffe28a"/>
+          <rect y="168" width="200" height="32" fill="#170f0a"/>
+          <text x="100" y="189" text-anchor="middle" fill="#f5d58b" font-family="monospace" font-size="8.8" letter-spacing="1.2">06 • CEDAR &amp; SMOKE</text>
+        </svg>`,
+        fo_07: `<svg viewBox="0 0 200 200" class="w-full h-full block" role="img" aria-label="07 Twilight Pines">
+          <defs><linearGradient id="f07g" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#131836"/><stop offset="65%" stop-color="#332e59"/><stop offset="100%" stop-color="#6b4563"/></linearGradient></defs>
+          <rect width="200" height="200" fill="url(#f07g)"/>
+          <polygon points="20,170 55,86 90,170" fill="#090c1c"/>
+          <polygon points="75,170 112,72 149,170" fill="#0d1126"/>
+          <polygon points="130,170 162,94 194,170" fill="#090c1c"/>
+          <rect y="168" width="200" height="32" fill="#070917"/>
+          <text x="100" y="189" text-anchor="middle" fill="#f5d58b" font-family="monospace" font-size="9" letter-spacing="1.4">07 • TWILIGHT PINES</text>
+        </svg>`,
+        fo_08: `<svg viewBox="0 0 200 200" class="w-full h-full block" role="img" aria-label="08 Under the Cascadia Stars">
+          <defs><linearGradient id="f08g" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#050b17"/><stop offset="100%" stop-color="#13293d"/></linearGradient></defs>
+          <rect width="200" height="200" fill="url(#f08g)"/>
+          <g fill="#fff8d6">
+            <circle cx="42" cy="38" r="1.8"/><circle cx="78" cy="26" r="2.2"/><circle cx="122" cy="34" r="1.6"/><circle cx="158" cy="48" r="2"/><circle cx="64" cy="68" r="1.5"/><circle cx="138" cy="72" r="1.8"/><circle cx="100" cy="52" r="2.5"/>
+          </g>
+          <polygon points="24,170 100,96 176,170" fill="#091624"/>
+          <rect y="168" width="200" height="32" fill="#040812"/>
+          <text x="100" y="189" text-anchor="middle" fill="#f5d58b" font-family="monospace" font-size="8.6" letter-spacing="1.1">08 • CASCADIA STARS</text>
+        </svg>`,
+      };
+      return svgs[artKey] || svgs.en_01;
+    }
+
     async function requestScreenWakeLock() {
       if (!('wakeLock' in navigator)) {
         showToast('Screen Wake Lock is not supported in this browser');
@@ -1537,125 +2092,6 @@ A world we made our own little forest
       }
       wakeLockLabel.textContent = 'Screen On: Off';
       btnWakeLock.classList.remove('border-pinegold-400', 'text-pinegold-300', 'bg-pinegold-500/15');
-    }
-
-    // Bespoke per-track inline SVG cover artwork
-    function getTrackSvgArtwork(trackNum) {
-      const svgs = {
-        1: `<svg viewBox="0 0 200 200" class="w-full h-full block" role="img" aria-label="Track 01 Starting Habitat">
-          <defs><linearGradient id="t1g" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#0b2220"/><stop offset="60%" stop-color="#1d4940"/><stop offset="100%" stop-color="#d7a855"/></linearGradient></defs>
-          <rect width="200" height="200" fill="url(#t1g)"/>
-          <circle cx="100" cy="110" r="46" fill="#f6d98c" opacity="0.22"/>
-          <polygon points="100,48 136,69 136,111 100,132 64,111 64,69" fill="none" stroke="#f5d58b" stroke-width="2.5"/>
-          <polygon points="100,62 124,76 124,104 100,118 76,104 76,76" fill="#eab959" opacity="0.2"/>
-          <polygon points="18,185 45,105 72,185" fill="#081a14"/>
-          <polygon points="128,185 156,96 184,185" fill="#081a14"/>
-          <rect y="170" width="200" height="30" fill="#06120e"/>
-          <text x="100" y="189" text-anchor="middle" fill="#f5d58b" font-family="monospace" font-size="10" letter-spacing="2">01 • STARTING HABITAT</text>
-        </svg>`,
-        2: `<svg viewBox="0 0 200 200" class="w-full h-full block" role="img" aria-label="Track 02 Pair of Bears">
-          <defs><linearGradient id="t2g" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#0d261a"/><stop offset="100%" stop-color="#2c593b"/></linearGradient></defs>
-          <rect width="200" height="200" fill="url(#t2g)"/>
-          <circle cx="100" cy="86" r="54" fill="#eab959" opacity="0.16"/>
-          <path d="M0 148 Q50 132 100 145 T200 140 L200 200 L0 200 Z" fill="#0a1c13"/>
-          <g fill="#120c08">
-            <ellipse cx="66" cy="134" rx="22" ry="14"/><circle cx="84" cy="126" r="9"/><rect x="50" y="143" width="6" height="16" rx="2"/><rect x="72" y="143" width="6" height="16" rx="2"/>
-            <ellipse cx="136" cy="137" rx="19" ry="12"/><circle cx="120" cy="130" r="8"/><rect x="124" y="145" width="5" height="14" rx="2"/><rect x="144" y="145" width="5" height="14" rx="2"/>
-          </g>
-          <text x="100" y="189" text-anchor="middle" fill="#f5d58b" font-family="monospace" font-size="10" letter-spacing="2">02 • PAIR OF BEARS</text>
-        </svg>`,
-        3: `<svg viewBox="0 0 200 200" class="w-full h-full block" role="img" aria-label="Track 03 Salmon Run">
-          <defs><linearGradient id="t3g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#0b2a36"/><stop offset="100%" stop-color="#257a7c"/></linearGradient></defs>
-          <rect width="200" height="200" fill="url(#t3g)"/>
-          <path d="M0 115 Q50 85 100 115 T200 115 L200 200 L0 200 Z" fill="#0d424b" opacity="0.8"/>
-          <path d="M0 142 Q50 118 100 142 T200 142 L200 200 L0 200 Z" fill="#08272e"/>
-          <path d="M56 105 Q84 78 118 96 L128 84 L126 100 L136 108 L120 108 Q90 124 56 105 Z" fill="#f1a798"/>
-          <path d="M88 134 Q108 118 132 128 L139 120 L137 132 L144 137 L132 137 Q112 147 88 134 Z" fill="#e5eef0" opacity="0.9"/>
-          <text x="100" y="189" text-anchor="middle" fill="#bfeae2" font-family="monospace" font-size="10" letter-spacing="2">03 • SALMON RUN</text>
-        </svg>`,
-        4: `<svg viewBox="0 0 200 200" class="w-full h-full block" role="img" aria-label="Track 04 Solitary Hawk">
-          <defs><linearGradient id="t4g" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#14132b"/><stop offset="65%" stop-color="#2e2a57"/><stop offset="100%" stop-color="#5d4269"/></linearGradient></defs>
-          <rect width="200" height="200" fill="url(#t4g)"/>
-          <circle cx="144" cy="54" r="22" fill="#f5d58b" opacity="0.88"/>
-          <path d="M44 96 Q74 68 100 94 Q126 68 156 96 Q128 92 100 108 Q72 92 44 96 Z" fill="#0c0b1a" stroke="#f5d58b" stroke-width="1.5"/>
-          <rect y="168" width="200" height="32" fill="#0d0c1c"/>
-          <text x="100" y="189" text-anchor="middle" fill="#f5d58b" font-family="monospace" font-size="10" letter-spacing="2">04 • SOLITARY HAWK</text>
-        </svg>`,
-        5: `<svg viewBox="0 0 200 200" class="w-full h-full block" role="img" aria-label="Track 05 Fox's Neighbors">
-          <defs><linearGradient id="t5g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#2d190a"/><stop offset="100%" stop-color="#9e4c17"/></linearGradient></defs>
-          <rect width="200" height="200" fill="url(#t5g)"/>
-          <circle cx="100" cy="95" r="52" fill="#f5d58b" opacity="0.18"/>
-          <polygon points="62,62 84,84 62,102" fill="#d96b1f"/>
-          <polygon points="138,62 116,84 138,102" fill="#d96b1f"/>
-          <polygon points="64,86 136,86 100,144" fill="#ea7c25"/>
-          <polygon points="78,110 100,144 122,110 100,122" fill="#fff5e6"/>
-          <circle cx="88" cy="104" r="4" fill="#1a0d05"/><circle cx="112" cy="104" r="4" fill="#1a0d05"/><circle cx="100" cy="138" r="4.5" fill="#1a0d05"/>
-          <rect y="168" width="200" height="32" fill="#1e1006"/>
-          <text x="100" y="189" text-anchor="middle" fill="#f5d58b" font-family="monospace" font-size="10" letter-spacing="1.5">05 • FOX'S NEIGHBORS</text>
-        </svg>`,
-        6: `<svg viewBox="0 0 200 200" class="w-full h-full block" role="img" aria-label="Track 06 Line of Elk">
-          <defs><linearGradient id="t6g" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#212d1d"/><stop offset="65%" stop-color="#695c2b"/><stop offset="100%" stop-color="#c9933b"/></linearGradient></defs>
-          <rect width="200" height="200" fill="url(#t6g)"/>
-          <path d="M0 148 Q100 132 200 146 L200 200 L0 200 Z" fill="#161b0e"/>
-          <g fill="#0e1109" stroke="#0e1109" stroke-linecap="round">
-            <ellipse cx="95" cy="126" rx="28" ry="14"/><path d="M118 120 L132 94 L144 97 L132 124 Z"/>
-            <rect x="74" y="135" width="5" height="22"/><rect x="86" y="136" width="5" height="21"/><rect x="106" y="135" width="5" height="22"/><rect x="116" y="135" width="5" height="21"/>
-            <path d="M134 94 L126 68 M128 80 L116 74 M130 74 L138 64 M140 96 L152 72 M146 84 L158 80" stroke-width="3" fill="none"/>
-          </g>
-          <text x="100" y="189" text-anchor="middle" fill="#f5d58b" font-family="monospace" font-size="10" letter-spacing="2">06 • LINE OF ELK</text>
-        </svg>`,
-        7: `<svg viewBox="0 0 200 200" class="w-full h-full block" role="img" aria-label="Track 07 One More Nature Token">
-          <defs><linearGradient id="t7g" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#140f1c"/><stop offset="60%" stop-color="#2c2438"/><stop offset="100%" stop-color="#6b4e23"/></linearGradient></defs>
-          <rect width="200" height="200" fill="url(#t7g)"/>
-          <circle cx="100" cy="96" r="56" fill="#eab959" opacity="0.22"/>
-          <ellipse cx="100" cy="96" rx="26" ry="38" fill="#c78828" stroke="#f5d58b" stroke-width="2.5"/>
-          <path d="M77 82 Q100 96 123 82 M74 98 Q100 112 126 98 M79 114 Q100 126 121 114" stroke="#5e3708" stroke-width="3" fill="none"/>
-          <line x1="100" y1="58" x2="100" y2="46" stroke="#f5d58b" stroke-width="3.5" stroke-linecap="round"/>
-          <rect y="168" width="200" height="32" fill="#100c16"/>
-          <text x="100" y="189" text-anchor="middle" fill="#f5d58b" font-family="monospace" font-size="9.5" letter-spacing="1.5">07 • NATURE TOKEN</text>
-        </svg>`,
-        8: `<svg viewBox="0 0 200 200" class="w-full h-full block" role="img" aria-label="Track 08 Under the Landmarks">
-          <defs><linearGradient id="t8g" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#09111f"/><stop offset="100%" stop-color="#1f344d"/></linearGradient></defs>
-          <rect width="200" height="200" fill="url(#t8g)"/>
-          <circle cx="54" cy="48" r="2" fill="#fff"/><circle cx="142" cy="36" r="1.8" fill="#fff"/><circle cx="164" cy="68" r="1.5" fill="#f5d58b"/><circle cx="88" cy="32" r="1.5" fill="#fff"/>
-          <polygon points="20,170 100,52 180,170" fill="#132233"/>
-          <polygon points="100,52 122,86 108,94 98,82 86,96 76,86" fill="#dce8f5" opacity="0.88"/>
-          <rect y="168" width="200" height="32" fill="#070e19"/>
-          <text x="100" y="189" text-anchor="middle" fill="#bfeae2" font-family="monospace" font-size="9.5" letter-spacing="1.5">08 • LANDMARKS</text>
-        </svg>`,
-        9: `<svg viewBox="0 0 200 200" class="w-full h-full block" role="img" aria-label="Track 09 Final Ecosystem">
-          <defs><linearGradient id="t9g" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#0e261f"/><stop offset="60%" stop-color="#2c5947"/><stop offset="100%" stop-color="#d99d43"/></linearGradient></defs>
-          <rect width="200" height="200" fill="url(#t9g)"/>
-          <g fill="none" stroke="#f5d58b" stroke-width="1.8" opacity="0.7">
-            <polygon points="100,46 122,59 122,85 100,98 78,85 78,59"/>
-            <polygon points="78,85 100,98 100,124 78,137 56,124 56,98"/>
-            <polygon points="122,85 144,98 144,124 122,137 100,124 100,98"/>
-          </g>
-          <rect y="168" width="200" height="32" fill="#091a14"/>
-          <text x="100" y="189" text-anchor="middle" fill="#f5d58b" font-family="monospace" font-size="9.5" letter-spacing="1.5">09 • FINAL ECOSYSTEM</text>
-        </svg>`,
-        10: `<svg viewBox="0 0 200 200" class="w-full h-full block" role="img" aria-label="Track 10 Above the Treeline Bonus Track">
-          <defs>
-            <linearGradient id="t10g" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="#0b1f24"/>
-              <stop offset="50%" stop-color="#1d4d44"/>
-              <stop offset="100%" stop-color="#e3a844"/>
-            </linearGradient>
-          </defs>
-          <rect width="200" height="200" fill="url(#t10g)"/>
-          <circle cx="100" cy="92" r="58" fill="#f7da8c" opacity="0.28"/>
-          <polygon points="12,155 68,68 102,110 134,54 188,155" fill="#14332c"/>
-          <polygon points="134,54 150,82 138,88 131,80 122,90 116,82" fill="#f2f7f4" opacity="0.9"/>
-          <polygon points="68,68 82,92 71,97 65,90 58,98 52,92" fill="#f2f7f4" opacity="0.78"/>
-          <path d="M104 114 C94 132, 122 145, 92 168 L118 168 C134 146, 108 132, 114 114 Z" fill="#4fb3a8"/>
-          <g fill="none" stroke="#f5d58b" stroke-width="1.3" opacity="0.55">
-            <polygon points="100,26 116,35 116,53 100,62 84,53 84,35"/>
-          </g>
-          <rect y="168" width="200" height="32" fill="#071511"/>
-          <text x="100" y="189" text-anchor="middle" fill="#f5d58b" font-family="monospace" font-size="8.8" letter-spacing="1.2">10 • ABOVE THE TREELINE</text>
-        </svg>`,
-      };
-      return svgs[trackNum] || svgs[1];
     }
 
     // Helper: check if a file or URL is an MP4/video container with embedded cover artwork
@@ -1728,7 +2164,7 @@ A world we made our own little forest
 
     // Synchronize muted visual video layer with pure audio engine when screen is visible
     function syncVisualVideoPlayback(shouldPlay) {
-      const track = ALBUM_TRACKS[state.currentIndex];
+      const track = getCurrentTracks()[state.currentIndex];
       const { videoSrc, hasVideo } = getTrackPlaybackSources(track.num);
 
       if (!hasVideo || !videoSrc || state.playbackMode !== 'file') {
@@ -1756,15 +2192,16 @@ A world we made our own little forest
 
     // Update the main cover artwork panel and the Now Playing thumbnail for the active track
     function renderActiveArtwork() {
-      const track = ALBUM_TRACKS[state.currentIndex];
-      const trackCover = state.trackCovers[track.num];
+      const track = getCurrentTracks()[state.currentIndex];
+      const trackCover = getEditionCovers()[track.num];
+      const albumCover = state.albumCovers[state.activeEdition];
       const { hasVideo } = getTrackPlaybackSources(track.num);
 
       // 1. Always update Now Playing bar thumbnail with current track's cover (or extracted MP4 frame)
       if (trackCover && trackCover.url) {
         nowPlayingArtBox.innerHTML = `<img src="${trackCover.url}" alt="${escapeHtml(track.title)} Cover" class="w-full h-full object-cover" />`;
       } else {
-        nowPlayingArtBox.innerHTML = getTrackSvgArtwork(track.num);
+        nowPlayingArtBox.innerHTML = getTrackSvgArtwork(track);
       }
 
       updateMediaSessionMetadata(track);
@@ -1788,9 +2225,10 @@ A world we made our own little forest
       fallbackCoverSvg.classList.add('hidden');
 
       if (state.artworkViewMode === 'album') {
-        if (state.hasCustomAlbumCover && customCoverImg.src) {
+        if (albumCover && albumCover.hasCustom && albumCover.url) {
+          customCoverImg.src = albumCover.url;
           customCoverImg.classList.remove('hidden');
-          coverStatusText.textContent = state.albumCoverName || 'Album Cover Active';
+          coverStatusText.textContent = albumCover.name || 'Album Cover Active';
         } else {
           fallbackCoverSvg.classList.remove('hidden');
           coverStatusText.textContent = 'Cascadia Wilderness Cover';
@@ -1807,7 +2245,7 @@ A world we made our own little forest
         trackCoverImg.classList.remove('hidden');
         coverStatusText.textContent = trackCover.name || `Track ${track.code} Cover`;
       } else {
-        trackCoverSvgContainer.innerHTML = getTrackSvgArtwork(track.num);
+        trackCoverSvgContainer.innerHTML = getTrackSvgArtwork(track);
         trackCoverSvgContainer.classList.remove('hidden');
         coverStatusText.textContent = `Track ${track.code} Artwork Active`;
       }
@@ -1864,13 +2302,13 @@ A world we made our own little forest
       updateCoverLyricsSwitchUI();
       if (!state.showCoverLyrics) return;
 
-      const track = ALBUM_TRACKS[state.currentIndex];
+      const track = getCurrentTracks()[state.currentIndex];
       const lines = getParsedLyricLines(track);
 
       if (!lines.length) {
         coverLyricsSection.textContent = `${track.genre} • ${track.kind}`;
-        coverLyricsCurrent.textContent = track.englishTitle;
-        coverLyricsNext.textContent = 'Instrumental Composition';
+        coverLyricsCurrent.textContent = track.title;
+        coverLyricsNext.textContent = track.englishTitle;
         return;
       }
 
@@ -1914,8 +2352,10 @@ A world we made our own little forest
     }
 
     function updateLoadedCountBadge() {
-      const count = ALBUM_TRACKS.filter((t) => Boolean(getTrackPlaybackSources(t.num).audioSrc)).length;
-      loadedCountBadge.textContent = `${count} / ${ALBUM_TRACKS.length} Audio Loaded`;
+      const tracks = getCurrentTracks();
+      const count = tracks.filter((t) => Boolean(getTrackPlaybackSources(t.num).audioSrc)).length;
+      headerTrackCount.textContent = `${tracks.length} Tracks`;
+      loadedCountBadge.textContent = `${count} / ${tracks.length} Audio Loaded`;
     }
 
     function applyVolumeState() {
@@ -2015,8 +2455,9 @@ A world we made our own little forest
 
     // Playback Controls (Pure Audio Engine + Paired MP4 Visual Cover Layer)
     async function selectTrack(index, autoplay = true) {
-      state.currentIndex = (index + ALBUM_TRACKS.length) % ALBUM_TRACKS.length;
-      const track = ALBUM_TRACKS[state.currentIndex];
+      const tracks = getCurrentTracks();
+      state.currentIndex = (index + tracks.length) % tracks.length;
+      const track = tracks[state.currentIndex];
 
       stopSynthPreview();
       audioEl.pause();
@@ -2067,7 +2508,7 @@ A world we made our own little forest
     }
 
     async function togglePlayPause() {
-      const track = ALBUM_TRACKS[state.currentIndex];
+      const track = getCurrentTracks()[state.currentIndex];
       if (state.isPlaying) {
         state.userPaused = true;
         state.isPlaying = false;
@@ -2103,10 +2544,11 @@ A world we made our own little forest
     }
 
     function playNextTrack() {
-      if (state.isShuffle && ALBUM_TRACKS.length > 1) {
+      const tracks = getCurrentTracks();
+      if (state.isShuffle && tracks.length > 1) {
         let nextIdx = state.currentIndex;
         while (nextIdx === state.currentIndex) {
-          nextIdx = Math.floor(Math.random() * ALBUM_TRACKS.length);
+          nextIdx = Math.floor(Math.random() * tracks.length);
         }
         selectTrack(nextIdx, true);
         return;
@@ -2130,11 +2572,12 @@ A world we made our own little forest
     }
 
     function handleTrackEnded() {
+      const tracks = getCurrentTracks();
       if (state.repeatMode === 2) {
         selectTrack(state.currentIndex, true);
         return;
       }
-      const isLast = state.currentIndex === ALBUM_TRACKS.length - 1;
+      const isLast = state.currentIndex === tracks.length - 1;
       if (isLast && state.repeatMode === 0 && !state.isShuffle) {
         state.userPaused = true;
         state.isPlaying = false;
@@ -2146,14 +2589,49 @@ A world we made our own little forest
       playNextTrack();
     }
 
-    // Smart File Matching & IndexedDB Persistence (Supports Tracks 01–10)
+    // Switch between 1st Album (English Edition) and Forest Edition (숲속 버전)
+    function switchAlbumEdition(editionId, autoplay = false) {
+      if (!ALBUM_EDITIONS[editionId]) return;
+      state.activeEdition = editionId;
+      const edition = getCurrentEdition();
+
+      // Update Edition Tab Switcher UI
+      if (editionId === 'english') {
+        btnEditionEnglish.className =
+          'px-3 py-1.5 rounded-md bg-pinegold-500 text-forest-950 shadow transition';
+        btnEditionEnglish.setAttribute('aria-selected', 'true');
+        btnEditionForest.className =
+          'px-3 py-1.5 rounded-md text-stone-300 hover:text-emerald-300 transition flex items-center gap-1.5';
+        btnEditionForest.setAttribute('aria-selected', 'false');
+      } else {
+        btnEditionForest.className =
+          'px-3 py-1.5 rounded-md bg-emerald-500 text-forest-950 shadow transition flex items-center gap-1.5';
+        btnEditionForest.setAttribute('aria-selected', 'true');
+        btnEditionEnglish.className =
+          'px-3 py-1.5 rounded-md text-stone-300 hover:text-pinegold-300 transition';
+        btnEditionEnglish.setAttribute('aria-selected', 'false');
+      }
+
+      headerEditionBadge.textContent = edition.badge;
+      headerAlbumTitle.innerHTML = edition.titleHtml;
+      headerAlbumSubtitle.textContent = edition.subtitle;
+      headerAlbumDesc.textContent = edition.description;
+      tracklistHeading.textContent = edition.tracklistHeading;
+      tracklistRangeBadge.textContent = edition.rangeLabel;
+
+      updateLoadedCountBadge();
+      selectTrack(0, autoplay);
+    }
+
+    // Smart File Matching & IndexedDB Persistence
     function matchFileToTrackNum(fileName) {
       const lower = fileName.toLowerCase();
-      const numMatch = lower.match(/(?:^|[^0-9])(10|0?[1-9])(?:[^0-9]|$)/);
+      const tracks = getCurrentTracks();
+      const numMatch = lower.match(/(?:^|[^0-9])(1[0-3]|0?[1-9])(?:[^0-9]|$)/);
       if (numMatch) {
         return parseInt(numMatch[1], 10);
       }
-      for (const track of ALBUM_TRACKS) {
+      for (const track of tracks) {
         if (track.keywords.some((kw) => lower.includes(kw))) {
           return track.num;
         }
@@ -2214,163 +2692,73 @@ A world we made our own little forest
           const url = URL.createObjectURL(item.blob);
           const keyStr = String(key);
           if (keyStr === 'albumCover') {
-            customCoverImg.src = url;
-            state.hasCustomAlbumCover = true;
-            state.albumCoverName = item.name || 'Saved Album Cover';
+            state.albumCovers.english = {
+              hasCustom: true,
+              url,
+              name: item.name || 'Saved Album Cover',
+            };
           } else if (keyStr.startsWith('trackPureAudio_')) {
             const num = parseInt(keyStr.split('_')[1], 10);
-            if (!state.loadedFiles[num]) state.loadedFiles[num] = {};
-            state.loadedFiles[num].audio = { url, name: item.name };
+            if (!state.loadedFiles.english[num]) state.loadedFiles.english[num] = {};
+            state.loadedFiles.english[num].audio = { url, name: item.name };
           } else if (keyStr.startsWith('trackVideo_')) {
             const num = parseInt(keyStr.split('_')[1], 10);
-            if (!state.loadedFiles[num]) state.loadedFiles[num] = {};
-            state.loadedFiles[num].video = { url, name: item.name };
+            if (!state.loadedFiles.english[num]) state.loadedFiles.english[num] = {};
+            state.loadedFiles.english[num].video = { url, name: item.name };
             extractMp4Thumbnail(num, url, item.name);
           } else if (keyStr.startsWith('trackAudio_')) {
-            // Backward compatibility with previous DB records
             const num = parseInt(keyStr.split('_')[1], 10);
             const isVideo = isVideoMediaFile(item.name || item.blob.type);
-            if (!state.loadedFiles[num]) state.loadedFiles[num] = {};
+            if (!state.loadedFiles.english[num]) state.loadedFiles.english[num] = {};
             if (isVideo) {
-              state.loadedFiles[num].video = { url, name: item.name };
+              state.loadedFiles.english[num].video = { url, name: item.name };
               extractMp4Thumbnail(num, url, item.name);
             } else {
-              state.loadedFiles[num].audio = { url, name: item.name };
+              state.loadedFiles.english[num].audio = { url, name: item.name };
             }
           } else if (keyStr.startsWith('trackCover_')) {
             const num = parseInt(keyStr.split('_')[1], 10);
-            state.trackCovers[num] = { url, name: item.name, fromVideo: false };
+            state.trackCovers.english[num] = { url, name: item.name, fromVideo: false };
           }
         }
 
         updateLoadedCountBadge();
-        const activeTrack = ALBUM_TRACKS[state.currentIndex];
-        const { audioSrc } = getTrackPlaybackSources(activeTrack.num);
-        if (audioSrc) {
-          state.playbackMode = 'file';
-          audioEl.src = audioSrc;
+        const activeTrack = getCurrentTracks()[state.currentIndex];
+        if (activeTrack) {
+          updatePlayerHeader(activeTrack);
         }
-        updatePlayerHeader(activeTrack);
-        renderTracklist();
       } catch (_) {}
     }
 
-    async function assignAudioFileToTrack(trackNum, file, syncIfCurrent = false) {
-      const url = URL.createObjectURL(file);
-      const isVideo = isVideoMediaFile(file);
-      const trackCode = String(trackNum).padStart(2, '0');
-      if (!state.loadedFiles[trackNum]) state.loadedFiles[trackNum] = {};
-
-      if (isVideo) {
-        state.loadedFiles[trackNum].video = { file, url, name: file.name };
-        await saveMediaRecord(`trackVideo_${trackNum}`, { blob: file, name: file.name });
-        extractMp4Thumbnail(trackNum, url, file.name);
-      } else {
-        state.loadedFiles[trackNum].audio = { file, url, name: file.name };
-        await saveMediaRecord(`trackPureAudio_${trackNum}`, { blob: file, name: file.name });
-      }
-
-      updateLoadedCountBadge();
-      renderTracklist();
-
-      const activeTrack = ALBUM_TRACKS[state.currentIndex];
-      if (activeTrack.num === trackNum) {
-        updatePlayerHeader(activeTrack);
-        if (syncIfCurrent) {
-          await selectTrack(state.currentIndex, state.isPlaying);
-        }
-      }
-      showToast(`Loaded ${isVideo ? 'MP4 Cover' : 'Pure Audio'} for Track ${trackCode}: ${file.name}`);
-    }
-
-    async function assignCoverFileToTrack(trackNum, file) {
-      const url = URL.createObjectURL(file);
-      const trackCode = String(trackNum).padStart(2, '0');
-      state.trackCovers[trackNum] = { url, name: file.name, fromVideo: false };
-      await saveMediaRecord(`trackCover_${trackNum}`, { blob: file, name: file.name });
-      renderTracklist();
-      if (ALBUM_TRACKS[state.currentIndex].num === trackNum) {
-        state.artworkViewMode = 'track';
-        renderActiveArtwork();
-      }
-      showToast(`Updated cover for Track ${trackCode}`);
-    }
-
-    async function setAlbumCoverFile(file) {
-      const url = URL.createObjectURL(file);
-      customCoverImg.src = url;
-      state.hasCustomAlbumCover = true;
-      state.albumCoverName = file.name;
-      state.artworkViewMode = 'album';
-      await saveMediaRecord('albumCover', { blob: file, name: file.name });
-      renderActiveArtwork();
-      updateMediaSessionMetadata(ALBUM_TRACKS[state.currentIndex]);
-      showToast(`Updated album cover: ${file.name}`);
-    }
-
-    async function handleBulkFiles(fileList) {
-      const files = Array.from(fileList || []);
-      if (!files.length) return;
-
-      let matchedCount = 0;
-      for (const file of files) {
-        if (file.type.startsWith('image/')) {
-          if (/cover|album|front/i.test(file.name)) {
-            await setAlbumCoverFile(file);
-          } else {
-            const num = matchFileToTrackNum(file.name);
-            if (num) {
-              await assignCoverFileToTrack(num, file);
-            } else {
-              await setAlbumCoverFile(file);
-            }
-          }
-          continue;
-        }
-
-        const trackNum = matchFileToTrackNum(file.name);
-        if (trackNum) {
-          await assignAudioFileToTrack(trackNum, file, false);
-          matchedCount++;
-        }
-      }
-
-      if (matchedCount > 0) {
-        const activeTrack = ALBUM_TRACKS[state.currentIndex];
-        const { audioSrc } = getTrackPlaybackSources(activeTrack.num);
-        if (audioSrc && audioEl.src !== audioSrc) {
-          state.playbackMode = 'file';
-          audioEl.src = audioSrc;
-          updatePlayerHeader(activeTrack);
-        }
-        showToast(`Matched ${matchedCount} file${matchedCount > 1 ? 's' : ''} automatically!`);
-      }
-    }
-
-    // Auto-load hosted assets when deployed on Vercel / static hosting
-    // Pairs pure audio (01.mp3/01.m4a) with MP4 cover video (01.mp4) simultaneously!
+    // Auto-load hosted assets for BOTH editions when deployed on Vercel / static hosting
     async function loadHostedAssets() {
-      const coverCandidates = ['cover.png', 'cover.jpg', 'cover.webp'];
-      if (!state.hasCustomAlbumCover) {
-        for (const path of coverCandidates) {
-          try {
-            const res = await fetch(path, { method: 'HEAD' });
-            if (res.ok) {
-              customCoverImg.src = path;
-              state.hasCustomAlbumCover = true;
-              state.albumCoverName = path;
-              break;
-            }
-          } catch (_) {}
+      // Load Album Covers for each edition
+      for (const editionId of Object.keys(ALBUM_EDITIONS)) {
+        const edition = ALBUM_EDITIONS[editionId];
+        if (!state.albumCovers[editionId].hasCustom) {
+          for (const path of edition.coverCandidates) {
+            try {
+              const res = await fetch(encodeURI(path), { method: 'HEAD' });
+              if (res.ok) {
+                state.albumCovers[editionId] = {
+                  hasCustom: true,
+                  url: encodeURI(path),
+                  name: path,
+                };
+                break;
+              }
+            } catch (_) {}
+          }
         }
       }
 
       let hostedFound = 0;
-      for (const track of ALBUM_TRACKS) {
-        if (!state.loadedFiles[track.num]) state.loadedFiles[track.num] = {};
 
-        // 1. Check for pure audio files first (MP3 / M4A / WAV / OGG)
-        if (!state.loadedFiles[track.num].audio) {
+      // 1. Load 1st Album (English Edition) files
+      for (const track of ALBUM_EDITIONS.english.tracks) {
+        if (!state.loadedFiles.english[track.num]) state.loadedFiles.english[track.num] = {};
+
+        if (!state.loadedFiles.english[track.num].audio) {
           const pureAudioCandidates = [
             `audio/${track.code}.mp3`,
             `${track.code}.mp3`,
@@ -2385,7 +2773,7 @@ A world we made our own little forest
             try {
               const res = await fetch(path, { method: 'HEAD' });
               if (res.ok) {
-                state.loadedFiles[track.num].audio = { url: path, name: path };
+                state.loadedFiles.english[track.num].audio = { url: path, name: path };
                 hostedFound++;
                 break;
               }
@@ -2393,26 +2781,24 @@ A world we made our own little forest
           }
         }
 
-        // 2. Also check for MP4 cover video (provides visual cover art + fallback audio)
-        if (!state.loadedFiles[track.num].video) {
-          const videoCoverCandidates = [
-            `audio/${track.code}.mp4`,
-            `${track.code}.mp4`,
-          ];
+        if (!state.loadedFiles.english[track.num].video) {
+          const videoCoverCandidates = [`audio/${track.code}.mp4`, `${track.code}.mp4`];
           for (const path of videoCoverCandidates) {
             try {
               const res = await fetch(path, { method: 'HEAD' });
               if (res.ok) {
-                state.loadedFiles[track.num].video = { url: path, name: path };
-                extractMp4Thumbnail(track.num, path, path);
-                if (!state.loadedFiles[track.num].audio) hostedFound++;
+                state.loadedFiles.english[track.num].video = { url: path, name: path };
+                if (state.activeEdition === 'english') {
+                  extractMp4Thumbnail(track.num, path, path);
+                }
+                if (!state.loadedFiles.english[track.num].audio) hostedFound++;
                 break;
               }
             } catch (_) {}
           }
         }
 
-        if (!state.trackCovers[track.num]) {
+        if (!state.trackCovers.english[track.num]) {
           const trackCoverCandidates = [
             `covers/${track.code}.png`,
             `covers/${track.code}.jpg`,
@@ -2422,7 +2808,52 @@ A world we made our own little forest
             try {
               const res = await fetch(path, { method: 'HEAD' });
               if (res.ok) {
-                state.trackCovers[track.num] = { url: path, name: path, fromVideo: false };
+                state.trackCovers.english[track.num] = { url: path, name: path, fromVideo: false };
+                break;
+              }
+            } catch (_) {}
+          }
+        }
+      }
+
+      // 2. Load Forest Edition (숲속 버전) files (supports forest/ folder or root exact filenames)
+      for (const track of ALBUM_EDITIONS.forest.tracks) {
+        if (!state.loadedFiles.forest[track.num]) state.loadedFiles.forest[track.num] = {};
+
+        if (!state.loadedFiles.forest[track.num].audio) {
+          const forestAudioCandidates = [
+            ...(track.exactFiles || []),
+            `forest/${track.code}.mp3`,
+            `forest-${track.code}.mp3`,
+            `forest/${track.code}.m4a`,
+            `forest-${track.code}.m4a`,
+          ];
+          for (const rawPath of forestAudioCandidates) {
+            const encodedPath = encodeURI(rawPath);
+            try {
+              const res = await fetch(encodedPath, { method: 'HEAD' });
+              if (res.ok) {
+                state.loadedFiles.forest[track.num].audio = { url: encodedPath, name: rawPath };
+                hostedFound++;
+                break;
+              }
+            } catch (_) {}
+          }
+        }
+
+        if (!state.trackCovers.forest[track.num]) {
+          const forestCoverCandidates = [
+            `forest/covers/${track.code}.png`,
+            `forest/covers/${track.code}.jpg`,
+            `forest/${track.code}.png`,
+            `forest/${track.code}.jpg`,
+          ];
+          for (const rawPath of forestCoverCandidates) {
+            const encodedPath = encodeURI(rawPath);
+            try {
+              const res = await fetch(encodedPath, { method: 'HEAD' });
+              if (res.ok) {
+                state.trackCovers.forest[track.num] = { url: encodedPath, name: rawPath, fromVideo: false };
                 break;
               }
             } catch (_) {}
@@ -2432,7 +2863,7 @@ A world we made our own little forest
 
       if (hostedFound > 0) {
         updateLoadedCountBadge();
-        const activeTrack = ALBUM_TRACKS[state.currentIndex];
+        const activeTrack = getCurrentTracks()[state.currentIndex];
         const { audioSrc } = getTrackPlaybackSources(activeTrack.num);
         if (audioSrc) {
           state.playbackMode = 'file';
@@ -2445,6 +2876,18 @@ A world we made our own little forest
 
     // Event Listeners
     function bindEvents() {
+      btnEditionEnglish.addEventListener('click', () => {
+        if (state.activeEdition !== 'english') {
+          switchAlbumEdition('english', state.isPlaying);
+        }
+      });
+
+      btnEditionForest.addEventListener('click', () => {
+        if (state.activeEdition !== 'forest') {
+          switchAlbumEdition('forest', state.isPlaying);
+        }
+      });
+
       btnPlayPause.addEventListener('click', togglePlayPause);
       btnPrev.addEventListener('click', playPreviousTrack);
       btnNext.addEventListener('click', playNextTrack);
@@ -2529,9 +2972,10 @@ A world we made our own little forest
 
       btnToggleCoverLyrics.addEventListener('click', () => {
         state.showCoverLyrics = !state.showCoverLyrics;
+        const activeTrack = getCurrentTracks()[state.currentIndex];
         updateCoverLyricsOverlay(
           state.playbackMode === 'file' ? audioEl.currentTime : state.synthElapsed,
-          state.playbackMode === 'file' ? audioEl.duration : ALBUM_TRACKS[state.currentIndex].synthDuration
+          state.playbackMode === 'file' ? audioEl.duration : activeTrack.synthDuration
         );
         showToast(`Cover Subtitles: ${state.showCoverLyrics ? 'On' : 'Off'}`);
       });
@@ -2539,11 +2983,11 @@ A world we made our own little forest
       btnFontSize.addEventListener('click', () => {
         state.largeLyrics = !state.largeLyrics;
         fontSizeLabel.textContent = state.largeLyrics ? 'Large' : 'Normal';
-        renderLyricsAndNotes(ALBUM_TRACKS[state.currentIndex]);
+        renderLyricsAndNotes(getCurrentTracks()[state.currentIndex]);
       });
 
       btnCopyLyrics.addEventListener('click', () => {
-        const track = ALBUM_TRACKS[state.currentIndex];
+        const track = getCurrentTracks()[state.currentIndex];
         const textToCopy = track.lyrics
           ? `${track.code}. ${track.title} (${track.englishTitle})\n\n${track.lyrics}`
           : `${track.code}. ${track.title} (${track.englishTitle})\n\n${track.ruleNote}`;
@@ -2622,9 +3066,9 @@ A world we made our own little forest
     window.addEventListener('DOMContentLoaded', async () => {
       applyVolumeState();
       updateLoadedCountBadge();
-      updatePlayerHeader(ALBUM_TRACKS[0]);
+      updatePlayerHeader(getCurrentTracks()[0]);
       renderTracklist();
-      renderLyricsAndNotes(ALBUM_TRACKS[0]);
+      renderLyricsAndNotes(getCurrentTracks()[0]);
       setupMediaSessionHandlers();
       bindEvents();
       await restorePersistedMedia();
