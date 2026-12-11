@@ -127,8 +127,6 @@
 <body class="hex-bg text-stone-100 min-h-screen antialiased selection:bg-pinegold-500/30 selection:text-pinegold-300">
   <!-- Dedicated Pure Audio Engine: preload="auto" buffers full track ahead for stutter-free Bluetooth streaming -->
   <audio id="audioEngine" preload="auto" playsinline></audio>
-  <!-- Hidden Next-Track Preloader: pre-buffers the next track in the background to prevent gaps/stutters -->
-  <audio id="audioPreloader" preload="auto" muted class="hidden"></audio>
 
   <!-- Toast / Status Notification Banner -->
   <div
@@ -1837,7 +1835,6 @@ Breathe it in, let it go`,
 
     // DOM Elements
     const audioEl = document.getElementById('audioEngine');
-    const audioPreloader = document.getElementById('audioPreloader');
     const videoVisualEl = document.getElementById('videoVisualEl');
     const tracklistContainer = document.getElementById('tracklistContainer');
     const lyricsBody = document.getElementById('lyricsBody');
@@ -1942,20 +1939,6 @@ Breathe it in, let it go`,
         }
       }, 650);
       state.btResumeTimers.push(id);
-    }
-
-    // Pre-buffer the upcoming track silently so track transitions and Wi-Fi dips never stutter
-    function prebufferNextTrack() {
-      if (!audioPreloader) return;
-      const tracks = getCurrentTracks();
-      if (!tracks.length) return;
-      const nextIdx = (state.currentIndex + 1) % tracks.length;
-      const nextTrack = tracks[nextIdx];
-      const { audioSrc } = getTrackPlaybackSources(nextTrack.num);
-      if (audioSrc && audioPreloader.src !== new URL(audioSrc, window.location.href).href) {
-        audioPreloader.src = audioSrc;
-        audioPreloader.load();
-      }
     }
 
     // Update Play/Pause button icons
@@ -2832,7 +2815,6 @@ Breathe it in, let it go`,
         durationLabel.textContent = formatTime(track.synthDuration);
       }
 
-      prebufferNextTrack();
       updatePlayerHeader(track);
       renderTracklist();
       renderLyricsAndNotes(track);
