@@ -125,8 +125,10 @@
   </style>
 </head>
 <body class="hex-bg text-stone-100 min-h-screen antialiased selection:bg-pinegold-500/30 selection:text-pinegold-300">
-  <!-- Dedicated Pure Audio Engine: plays MP3/M4A/WAV so screen-off & Car Bluetooth never suspend -->
-  <audio id="audioEngine" preload="metadata" playsinline></audio>
+  <!-- Dedicated Pure Audio Engine: preload="auto" buffers full track ahead for stutter-free Bluetooth streaming -->
+  <audio id="audioEngine" preload="auto" playsinline></audio>
+  <!-- Hidden Next-Track Preloader: pre-buffers the next track in the background to prevent gaps/stutters -->
+  <audio id="audioPreloader" preload="auto" muted class="hidden"></audio>
 
   <!-- Toast / Status Notification Banner -->
   <div
@@ -1198,13 +1200,13 @@ A world we made our own little forest
       },
       forest: {
         id: 'forest',
-        badge: 'Forest Edition • 숲속 버전',
-        titleHtml: 'CASCADIA — FOREST EDITION <span class="text-emerald-300">(숲속 버전)</span>',
-        mediaSessionAlbum: 'CASCADIA — Forest Edition (숲속 버전)',
-        subtitle: 'Deep Pacific Northwest Woodland Atmosphere • 13 Instrumental & Wildlife Soundscapes',
+        badge: 'Forest Edition • Emerald Mist: A Day in Cascadia',
+        titleHtml: 'EMERALD MIST: A DAY IN CASCADIA <span class="text-emerald-300">(숲속 버전)</span>',
+        mediaSessionAlbum: 'Emerald Mist: A Day in Cascadia (Forest Edition)',
+        subtitle: 'Part 1: A Day in Cascadia (01–08) & Part 2: Spirits of Cascadia (09–13) • Complete Vocal & Lyrics Edition',
         description:
-          '숲속의 고요한 새벽부터 밤하늘의 별빛, 그리고 캐스캐디아의 다섯 야생동물 테마까지 담은 13트랙 숲속 에디션입니다. 보드게임 플레이 배경음악이나 드라이브·휴식용으로 감상해 보세요.',
-        tracklistHeading: 'Tracklist — Forest Edition (숲속 버전)',
+          '새벽 안개부터 별빛 내리는 자정까지의 하루(01–08)와 다섯 야생동물의 숨결(09–13)을 담은 「Emerald Mist: A Day in Cascadia」 정규 13곡 전곡 가사 및 플레이리스트입니다.',
+        tracklistHeading: 'Tracklist — Emerald Mist (숲속 버전 13곡)',
         rangeLabel: '01 – 13',
         coverCandidates: ['forest/cover.png', 'forest/cover.jpg', 'forest-cover.png', 'forest-cover.jpg', 'cover.png', 'cover.jpg'],
         tracks: [
@@ -1213,234 +1215,571 @@ A world we made our own little forest
             code: '01',
             artKey: 'fo_01',
             title: 'Dawn Over Sitka',
-            englishTitle: 'Morning Mist in the Spruce Canopy',
-            genre: 'Forest Ambient',
-            kind: 'Instrumental',
-            exactFiles: ['forest/01_Dawn Over Sitka.mp3', '01_Dawn Over Sitka.mp3'],
-            keywords: ['dawn', 'sitka'],
+            englishTitle: '시트카 나무 위의 새벽',
+            genre: 'Forest Ambient • 80 BPM',
+            kind: 'Female Vocal',
+            exactFiles: ['forest/Cedar_and_Morning_Dew.mp3', 'Cedar_and_Morning_Dew.mp3', 'forest/01_Dawn Over Sitka.mp3', '01_Dawn Over Sitka.mp3'],
+            keywords: ['dawn', 'sitka', 'cedar_and_morning_dew'],
             ruleNote:
-              'First light filtering through towering Sitka spruce needles as morning mist lifts off the quiet forest floor.',
+              'Part 1. A Day in Cascadia (Track 01) — 시트카 나무 위의 새벽. 아침 안개와 삼나무 향기, 태고의 거목들이 깨어나는 평온한 시작을 담은 여성 보컬 곡입니다.',
             linerNote:
-              '숲속 버전의 첫 번째 트랙 — 싯카 가문비나무 숲 위로 떠오르는 고요한 새벽빛과 맑은 아침 공기를 그린 연주곡입니다.',
+              '확정 음원 파일명: Cedar_and_Morning_Dew.mp3 (80 BPM / 3:00)',
             synthChord: [220.0, 277.18, 329.63, 440.0],
-            synthDuration: 140,
-            lyrics: null,
+            synthDuration: 180,
+            lyrics: `[Verse 1]
+Ancient giants stand so tall and proud
+Their roots are deep in lush and ancient ground
+Whispers of the green canopy surround us
+Soft mist gently dances among the boughs
+
+[Chorus]
+Feel the pulse of the earth beneath your feet
+Where the rivers flow and the wild winds meet
+In this lush green temple of endless sky
+We find our peace and let our spirits fly
+
+[Verse 2]
+Step by step we find our quiet place
+Time stands still in this majestic space
+The scent of cedar and the morning dew
+Brings a sense of peace both old and new
+
+[Bridge]
+Let the silence speak to your heart and soul
+Let this ancient green place make you whole
+In the stillness here we can finally see
+The healing power of being wild and free
+
+[Outro]
+The light begins to fade away
+As we find our peace at close of day
+(Cascadia...)
+Peace be with you always`,
           },
           {
             num: 2,
             code: '02',
             artKey: 'fo_02',
             title: 'Moss & Fern',
-            englishTitle: 'Emerald Forest Floor',
-            genre: 'Woodland Acoustic',
-            kind: 'Instrumental',
-            exactFiles: ['forest/02_Moss & Fern.mp3', '02_Moss & Fern.mp3'],
-            keywords: ['moss', 'fern'],
+            englishTitle: '이끼와 양치식물',
+            genre: 'Woodland Acoustic • 75 BPM',
+            kind: 'Androgynous Vocal',
+            exactFiles: ['forest/Sleeping_on_the_Stone.mp3', 'Sleeping_on_the_Stone.mp3', 'forest/02_Moss & Fern.mp3', '02_Moss & Fern.mp3'],
+            keywords: ['moss', 'fern', 'sleeping_on_the_stone'],
             ruleNote:
-              'Soft acoustic textures inspired by lush carpets of Pacific Northwest moss and unfurling forest ferns.',
+              'Part 1. A Day in Cascadia (Track 02) — 이끼와 양치식물. 바위 위 부드러운 초록빛 벨벳처럼 고요한 휴식과 대지의 품을 노래합니다.',
             linerNote:
-              '촉촉한 이끼와 양치식물이 가득한 깊은 숲바닥의 포근한 숨결을 담은 어쿠스틱 연주곡입니다.',
+              '확정 음원 파일명: Sleeping_on_the_Stone.mp3 (75 BPM / 2:34)',
             synthChord: [196.0, 246.94, 293.66, 369.99],
-            synthDuration: 135,
-            lyrics: null,
+            synthDuration: 154,
+            lyrics: `[Intro]
+(Shhh...)
+Soft green velvet
+Sleeping on the stone
+
+[Verse]
+Unfurling leaves reaching for the light
+Drinking in the morning dew
+Deep roots holding to the ancient earth
+Finding where I belong
+
+[Chorus]
+Moss and fern
+Hold me in the dark
+Stillness reigns
+Peace is in my heart
+
+[Bridge]
+Breathe in the cool air
+Let the world just fade away
+Here in the quiet
+Everything will be okay
+
+[Outro]
+(Slowly turning...)
+(Back to the earth...)
+Moss and fern...`,
           },
           {
             num: 3,
             code: '03',
             artKey: 'fo_03',
             title: 'Sunbeams Through the Canopy',
-            englishTitle: 'Golden Light in the Woods',
-            genre: 'Pastoral Chamber',
-            kind: 'Instrumental',
-            exactFiles: ['forest/03_Sunbeams Through the Canopy.mp3', '03_Sunbeams Through the Canopy.mp3'],
-            keywords: ['sunbeams', 'canopy'],
+            englishTitle: '수관 사이로 쏟아지는 빛',
+            genre: 'Pastoral Chamber • 80 BPM',
+            kind: 'Androgynous Vocal',
+            exactFiles: ['forest/Just_Breathe_It_In.mp3', 'Just_Breathe_It_In.mp3', 'forest/03_Sunbeams Through the Canopy.mp3', '03_Sunbeams Through the Canopy.mp3'],
+            keywords: ['sunbeams', 'canopy', 'just_breathe_it_in'],
             ruleNote:
-              'Warm shafts of sunlight piercing tall evergreen branches and illuminating newly placed forest corridors.',
+              'Part 1. A Day in Cascadia (Track 03) — 수관 사이로 쏟아지는 빛. 비취빛 나뭇잎 사이로 내려앉는 황금빛 햇살과 치유의 숨결을 담았습니다.',
             linerNote:
-              '울창한 나뭇가지 사이로 쏟아지는 황금빛 햇살의 반짝임을 섬세하게 표현한 트랙입니다.',
+              '확정 음원 파일명: Just_Breathe_It_In.mp3 (80 BPM / 3:00)',
             synthChord: [246.94, 311.13, 369.99, 493.88],
-            synthDuration: 145,
-            lyrics: null,
+            synthDuration: 180,
+            lyrics: `[Verse 1]
+Golden light through the leaves above
+Dancing specks in the quiet air
+Waking up the sleeping ground
+Warmth is falling everywhere
+
+[Chorus]
+Sunlight breaks through the jade and green
+The softest touch that I have seen
+Washing over my tired soul
+Making every broken part feel whole
+
+[Verse 2]
+Reaching down from the canopy
+Touching the earth so soft and green
+A clarity that calls to me
+The brightest place I've ever been
+
+[Bridge]
+Shifting patterns on the fern
+A world alive in every turn
+Just breathe it in
+Let it begin
+
+[Outro]
+Soft and slow
+Let it glow`,
           },
           {
             num: 4,
             code: '04',
             artKey: 'fo_04',
             title: 'Glacial Creek',
-            englishTitle: 'Crystal Mountain Stream',
-            genre: 'Nature Minimalism',
-            kind: 'Instrumental',
-            exactFiles: ['forest/04_Glacial Creek.mp3', '04_Glacial Creek.mp3'],
-            keywords: ['glacial', 'creek'],
+            englishTitle: '빙하수 계곡',
+            genre: 'Nature Folk • 80 BPM',
+            kind: 'Female Vocal',
+            exactFiles: ['forest/Moss_and_River_Stone.mp3', 'Moss_and_River_Stone.mp3', 'forest/04_Glacial Creek.mp3', '04_Glacial Creek.mp3'],
+            keywords: ['glacial', 'creek', 'moss_and_river_stone'],
             ruleNote:
-              'Clear, rippling melodic patterns echoing snowmelt streams winding down from high mountain peaks.',
+              'Part 1. A Day in Cascadia (Track 04) — 빙하수 계곡. 천 년의 나무들과 이끼, 강가의 돌들이 품어주는 안식과 치유의 노래입니다.',
             linerNote:
-              '만년설이 녹아 흐르는 차갑고 투명한 계곡물의 물결을 맑은 선율로 담아낸 곡입니다.',
+              '확정 음원 파일명: Moss_and_River_Stone.mp3 (80 BPM / 3:00)',
             synthChord: [261.63, 329.63, 392.0, 493.88],
-            synthDuration: 130,
-            lyrics: null,
+            synthDuration: 180,
+            lyrics: `[Verse 1]
+Deep in the woods where the mist lies still,
+Listen close to the stories they will,
+The trees have lived for a thousand years,
+And washed away all of our human fears,
+(Ooh, washed away all fears...)
+Leaves of emerald, carpet so green,
+The most beautiful place that I have seen,
+Just like a dream in the morning light,
+Holding us close and holding us tight.
+
+[Chorus]
+Oh vast forest canopy, hold me close!
+Where every breath a peace bestows!
+The forest heals the mended heart!
+And never shall we be apart!
+(Never shall we be apart!)
+Green world, vast and grand,
+The greatest wonder in all the land,
+Oh canopy, keep me safe and warm,
+A shelter from life's raging storm.
+
+[Verse 2]
+Underneath the branches' sway,
+We have buried all our grief,
+Moss and fern, and river stone,
+We are never truly alone,
+(Never truly alone...)
+The giant trees are standing tall,
+They hear when the creatures call,
+Rooted deep within the ground,
+The sweetest peace that I have found.
+
+[Chorus]
+Oh vast forest canopy, hold me close!
+Where every breath a peace bestows!
+The forest heals the mended heart!
+And never shall we be apart!
+(Never shall we be apart!)
+Green world, vast and grand,
+The greatest wonder in all the land,
+Oh canopy, keep me safe and warm,
+A shelter from life's raging storm.`,
           },
           {
             num: 5,
             code: '05',
             artKey: 'fo_05',
             title: 'Hoh Rainforest Drizzle',
-            englishTitle: 'Gentle Rain on Evergreen Leaves',
-            genre: 'Rainforest Ambient',
-            kind: 'Instrumental',
-            exactFiles: ['forest/05_Hoh Rainforest Drizzle.mp3', '05_Hoh Rainforest Drizzle.mp3'],
-            keywords: ['hoh', 'rainforest', 'drizzle'],
+            englishTitle: '호 우림의 이슬비',
+            genre: 'Rainforest Ballad • 75 BPM',
+            kind: 'Female Vocal',
+            exactFiles: ['forest/Beneath_the_Emerald_Canopy.mp3', 'Beneath_the_Emerald_Canopy.mp3', 'forest/05_Hoh Rainforest Drizzle.mp3', '05_Hoh Rainforest Drizzle.mp3'],
+            keywords: ['hoh', 'rainforest', 'drizzle', 'beneath_the_emerald_canopy'],
             ruleNote:
-              'Delicate raindrop rhythms across temperate rainforest leaves in the Olympic Peninsula.',
+              'Part 1. A Day in Cascadia (Track 05) — 호 우림의 이슬비. 솔송나무 끝에 닿는 은빛 안개와 이끼·양치식물을 적시는 잔잔한 빗방울의 리듬을 노래합니다.',
             linerNote:
-              '호(Hoh) 온대우림의 나뭇잎 위를 잔잔히 두드리는 가랑비와 안개 낀 숲의 정취를 담았습니다.',
+              '확정 음원 파일명: Beneath_the_Emerald_Canopy.mp3 (75 BPM / 2:46)',
             synthChord: [174.61, 220.0, 261.63, 329.63],
-            synthDuration: 150,
-            lyrics: null,
+            synthDuration: 166,
+            lyrics: `[Verse 1]
+The gray sky lowers down
+To touch the hemlock trees
+A soft and silver mist
+Drifting on the breeze
+
+[Chorus]
+Let it fall, let it wash
+Through the giants deep and wide
+In the rhythm of the rain
+Nature wonders coincide
+
+[Verse 2]
+The moss drinks deep and green
+The ferns are grand and tall
+A vast and emerald world
+Beneath the misty fall
+
+[Outro]
+Let it fall
+Let it wash
+Quiet peace`,
           },
           {
             num: 6,
             code: '06',
             artKey: 'fo_06',
             title: 'Cedar & Woodsmoke',
-            englishTitle: 'Warmth of the Evening Camp',
-            genre: 'Warm Folk Instrumental',
-            kind: 'Instrumental',
-            exactFiles: ['forest/06_Cedar & Woodsmoke.mp3', '06_Cedar & Woodsmoke.mp3'],
-            keywords: ['cedar', 'woodsmoke'],
+            englishTitle: '삼나무와 모닥불 연기',
+            genre: 'Warm Woodland Folk • 80 BPM',
+            kind: 'Female Vocal',
+            exactFiles: ['forest/Where_the_Ancient_Rivers_Flow.mp3', 'Where_the_Ancient_Rivers_Flow.mp3', 'forest/06_Cedar & Woodsmoke.mp3', '06_Cedar & Woodsmoke.mp3'],
+            keywords: ['cedar', 'woodsmoke', 'where_the_ancient_rivers_flow'],
             ruleNote:
-              'Rich cedarwood tones and comforting warmth as afternoon fades into tranquil woodland dusk.',
+              'Part 1. A Day in Cascadia (Track 06) — 삼나무와 모닥불 연기. 오래된 강물이 흐르는 장엄한 숲속에서 깊은 숨을 들이마시며 모든 걱정을 내려놓는 곡입니다.',
             linerNote:
-              '삼나무 향기와 은은한 모닥불 연기처럼 따뜻하고 차분한 휴식을 전하는 연주곡입니다.',
+              '확정 음원 파일명: Where_the_Ancient_Rivers_Flow.mp3 (80 BPM / 3:00)',
             synthChord: [196.0, 246.94, 293.66, 392.0],
-            synthDuration: 140,
-            lyrics: null,
+            synthDuration: 180,
+            lyrics: `[Verse 1]
+Morning light is breaking slow
+Through the branches hanging low
+Hear the river softly sing
+Healing all the change will bring
+Deep green moss beneath my feet
+In this vast and wild and emerald place
+Nature moves with time and grace
+Leaving all the world behind
+
+[Chorus]
+Breathe it in, let it go
+Where the ancient rivers flow
+In this grand and lush and sweeping space
+Majestic giants in their rightful place
+
+[Verse 2]
+Tall trees standing proud and high
+Touching borders of the sky
+They have seen a thousand years
+The forest clears away all fears
+In this grand and lush and sweeping space
+Nature moves at its own steady pace
+Just a heartbeat, just a breath
+Witnessing the wild's own endless breath
+
+[Chorus]
+Breathe it in, let it go
+Where the ancient rivers flow
+In this grand and lush and sweeping space
+Majestic giants in their rightful place
+
+[Outro]
+Breathe it in... let it go...
+(In the woods... where we flow...)
+(Ooh...)`,
           },
           {
             num: 7,
             code: '07',
             artKey: 'fo_07',
             title: 'Twilight Pines',
-            englishTitle: 'Dusk Over the Ridge',
-            genre: 'Nocturne Ambient',
-            kind: 'Instrumental',
-            exactFiles: ['forest/07_Twilight Pines.mp3', '07_Twilight Pines.mp3'],
-            keywords: ['twilight', 'pines'],
+            englishTitle: '황혼의 소나무 숲',
+            genre: 'Twilight Nocturne • 75 BPM',
+            kind: 'Female Vocal',
+            exactFiles: ['forest/Where_the_Rivers_Sing.mp3', 'Where_the_Rivers_Sing.mp3', 'forest/07_Twilight Pines.mp3', '07_Twilight Pines.mp3'],
+            keywords: ['twilight', 'pines', 'where_the_rivers_sing'],
             ruleNote:
-              'Deepening indigo skies settling over silent pine ridges as nocturnal forest stillness arrives.',
+              'Part 1. A Day in Cascadia (Track 07) — 황혼의 소나무 숲. 저물어가는 태양 아래 지친 영혼을 어루만지고 무거운 짐을 내려놓는 저녁의 기도 같은 곡입니다.',
             linerNote:
-              '해가 저물고 짙은 남빛 황혼이 소나무 능선 위로 내려앉는 고요한 저녁의 선율입니다.',
+              '확정 음원 파일명: Where_the_Rivers_Sing.mp3 (75 BPM / 3:00)',
             synthChord: [207.65, 261.63, 311.13, 392.0],
-            synthDuration: 138,
-            lyrics: null,
+            synthDuration: 180,
+            lyrics: `[Verse]
+Green canopies rise to meet the fading sun
+Where the rivers sing and the wild things run
+Moss underfoot and a cool, fragrant breeze
+Finding my peace among the giant trees
+
+[Chorus]
+Oh, Cascadia, heal this weary soul
+Let your quiet rivers make me whole
+Underneath your green and endless sky
+I will lay my burdens down and sigh
+
+[Outro]
+Let the quiet settle, let the shadows fall
+Peace to the forest, peace to all`,
           },
           {
             num: 8,
             code: '08',
             artKey: 'fo_08',
             title: 'Under the Cascadia Stars',
-            englishTitle: 'Midnight Sky Above the Wilderness',
-            genre: 'Celestial Piano & Strings',
-            kind: 'Instrumental',
-            exactFiles: ['forest/08_Under the Cascadia Stars.mp3', '08_Under the Cascadia Stars.mp3'],
-            keywords: ['cascadia', 'stars'],
+            englishTitle: '캐스캐디아의 별빛 아래',
+            genre: 'Midnight Serenity • 60 BPM',
+            kind: 'Female Vocal',
+            exactFiles: ['forest/Emerald_Maze.mp3', 'Emerald_Maze.mp3', 'forest/08_Under the Cascadia Stars.mp3', '08_Under the Cascadia Stars.mp3'],
+            keywords: ['cascadia', 'stars', 'emerald_maze'],
             ruleNote:
-              'Expansive nocturnal harmonies beneath clear starry skies stretching over the entire habitat map.',
+              'Part 1. A Day in Cascadia (Track 08) — 캐스캐디아의 별빛 아래. 에메랄드빛 미로 같은 깊은 숲속에서 이끼 낀 바닥을 딛으며 온전한 평온에 머무는 밤의 노래입니다.',
             linerNote:
-              '불빛 없는 캐스캐디아 대자연의 밤하늘을 가득 수놓은 별빛을 바라보는 명상적인 트랙입니다.',
+              '확정 음원 파일명: Emerald_Maze.mp3 (60 BPM / 3:00)',
             synthChord: [233.08, 293.66, 349.23, 466.16],
-            synthDuration: 155,
-            lyrics: null,
+            synthDuration: 180,
+            lyrics: `[Verse 1]
+Green canopies stretch to the sky
+Ancient whispers never die
+Ferns unfurl in velvet green
+The quietest world I've ever seen
+
+[Chorus]
+Breathe it in, let it all go
+Where the deep rivers flow
+Healing hands of the ancient wood
+I am right where I should
+
+[Verse 2]
+Sunlight filters through the haze
+Lost inside this emerald maze
+Footsteps on the mossy floor
+I don't need to ask for more`,
           },
           {
             num: 9,
             code: '09',
             artKey: 'en_02',
             title: 'Gentle Giant of the Woods (Bear)',
-            englishTitle: 'Wildlife Theme I — Grizzly Bear',
-            genre: 'Woodland Cello & Acoustic',
-            kind: 'Wildlife Theme • Instrumental',
-            exactFiles: ['forest/09_Gentle Giant of the Woods (Bear).mp3', '09_Gentle Giant of the Woods (Bear).mp3'],
-            keywords: ['gentle', 'giant', 'bear'],
+            englishTitle: '곰 — 숲의 온화한 거인',
+            genre: 'Spirits of Cascadia • 60 BPM',
+            kind: 'Female Vocal',
+            exactFiles: ['forest/Under_the_Hemlock_Boughs.mp3', 'Under_the_Hemlock_Boughs.mp3', 'forest/09_Gentle Giant of the Woods (Bear).mp3', '09_Gentle Giant of the Woods (Bear).mp3'],
+            keywords: ['gentle', 'giant', 'bear', 'under_the_hemlock_boughs'],
             ruleNote:
-              'Bear Wildlife Theme — Calm, grounded low strings capturing the quiet strength of bears roaming deep forests.',
+              'Part 2. Spirits of Cascadia (Track 09) — 곰: 숲의 온화한 거인. 솔잎 깔린 숲바닥을 유유히 거닐며 산의 비밀을 품은 곰의 묵직하고 평화로운 숨결을 담았습니다.',
             linerNote:
-              '야생동물 테마 I (곰) — 깊은 숲속을 묵직하고 평화롭게 거니는 곰의 온화한 존재감을 담은 연주곡입니다.',
+              '확정 음원 파일명: Under_the_Hemlock_Boughs.mp3 (60 BPM / 3:00)',
             synthChord: [146.83, 220.0, 261.63, 329.63],
-            synthDuration: 145,
-            lyrics: null,
+            synthDuration: 180,
+            lyrics: `[Verse]
+Soft steps on the needle bed
+Where the towering canopy is spread
+Heavy breath in the cooling air
+A gentle giant wandering there
+
+[Chorus]
+Gentle giant of the lush expanse
+Lost within the forest trance
+Moving through the grandeur deep
+While the roots of the mountains sleep
+
+[Chorus]
+Gentle giant of the lush expanse
+Lost within the forest trance
+Moving through the grandeur deep
+While the roots of the mountains sleep
+
+[Outro]
+Moving slow through the ancient deep
+Where the mountain secrets keep
+Gentle giant, grand and tall
+Walking through the emerald all`,
           },
           {
             num: 10,
             code: '10',
             artKey: 'en_06',
             title: 'Antlers in the Mist (Elk)',
-            englishTitle: 'Wildlife Theme II — Roosevelt Elk',
-            genre: 'Pastoral Horns & Strings',
-            kind: 'Wildlife Theme • Instrumental',
-            exactFiles: ['forest/10_Antlers in the Mist (Elk).mp3', '10_Antlers in the Mist (Elk).mp3'],
-            keywords: ['antlers', 'mist', 'elk'],
+            englishTitle: '엘크 — 안개 속의 엘크',
+            genre: 'Spirits of Cascadia • 80 BPM',
+            kind: 'Female Vocal',
+            exactFiles: ['forest/The_Green_Cathedral.mp3', 'The_Green_Cathedral.mp3', 'forest/10_Antlers in the Mist (Elk).mp3', '10_Antlers in the Mist (Elk).mp3'],
+            keywords: ['antlers', 'mist', 'elk', 'the_green_cathedral'],
             ruleNote:
-              'Elk Wildlife Theme — Noble, sweeping melodies evoking herds of elk moving gracefully through misty meadows.',
+              'Part 2. Spirits of Cascadia (Track 10) — 엘크: 안개 속의 엘크. 초록의 대성당 같은 고목들 사이로 흐르는 치유의 온기와 대지의 호흡을 노래합니다.',
             linerNote:
-              '야생동물 테마 II (엘크) — 아침 안개 자욱한 초원을 우아하게 가로지르는 엘크 무리의 기품을 표현했습니다.',
+              '확정 음원 파일명: The_Green_Cathedral.mp3 (80 BPM / 3:00)',
             synthChord: [174.61, 220.0, 261.63, 349.23],
-            synthDuration: 148,
-            lyrics: null,
+            synthDuration: 180,
+            lyrics: `[Verse 1]
+The ancient trees stand still as stone
+Within this shade I'm not alone
+The river whispers tales of old
+In greens and browns and liquid gold
+I feel the earth begin to breathe
+A healing balm I now receive
+The rushing world just fades away
+In this vast domain where we will stay
+
+[Chorus]
+Oh lush expanse, hold me close
+Where every breath a peace bestows
+The forest heals the mended heart
+And never shall we be apart
+
+[Verse 2]
+The softest moss beneath my feet
+A sanctuary so complete
+The shadows dance in patterns slow
+With secrets that the elders know
+Every needle, every leaf
+Is washing out my every grief
+I am a part of all I see
+The forest has restored in me
+
+[Chorus]
+Oh lush expanse, hold me close
+Where every breath a peace bestows
+The forest heals the mended heart
+And never shall we be apart
+
+[Outro]
+Be still my heart
+The woods remain
+Peace in my soul
+No more pain`,
           },
           {
             num: 11,
             code: '11',
             artKey: 'en_03',
             title: 'Silver Run Upstream (Salmon)',
-            englishTitle: 'Wildlife Theme III — Chinook Salmon',
-            genre: 'Flowing Chamber Ensemble',
-            kind: 'Wildlife Theme • Instrumental',
-            exactFiles: ['forest/11_Silver Run Upstream (Salmon).mp3', '11_Silver Run Upstream (Salmon).mp3'],
-            keywords: ['silver', 'upstream', 'salmon'],
+            englishTitle: '연어 — 은빛 연어의 회귀',
+            genre: 'Spirits of Cascadia • 80 BPM',
+            kind: 'Male Vocal',
+            exactFiles: ['forest/The_Emerald_Deep.mp3', 'The_Emerald_Deep.mp3', 'forest/11_Silver Run Upstream (Salmon).mp3', '11_Silver Run Upstream (Salmon).mp3'],
+            keywords: ['silver', 'upstream', 'salmon', 'the_emerald_deep'],
             ruleNote:
-              'Salmon Wildlife Theme — Sparkling, continuous arpeggios tracing silver salmon leaping upstream through rushing currents.',
+              'Part 2. Spirits of Cascadia (Track 11) — 연어: 은빛 연어의 회귀. 차갑고 맑은 급류를 거슬러 올라 숲과 대지를 살찌우는 은빛 연어의 경건한 여정을 남성 보컬로 담았습니다.',
             linerNote:
-              '야생동물 테마 III (연어) — 거센 물살을 거슬러 힘차게 도약하는 은빛 연어 떼의 생동감을 그린 곡입니다.',
+              '확정 음원 파일명: The_Emerald_Deep.mp3 (80 BPM / 3:00)',
             synthChord: [261.63, 329.63, 392.0, 493.88],
-            synthDuration: 142,
-            lyrics: null,
+            synthDuration: 180,
+            lyrics: `[Verse 1]
+Deep in the cold and the crystal stream
+Following a memory and a silent dream
+Against the current and through the rapid flow
+To the ancient place where the green mosses grow
+
+[Chorus]
+Swim on through the waters, wild and free
+You are the lifeblood of the great green sea
+Up where the rivers and the mountains meet
+Your sacred journey is at last complete
+
+[Verse 2]
+Every silver ripple is a story told
+Of endurance that's a thousand seasons old
+You feed the forest and you feed the land
+Crafted by a wise and an ancient hand
+
+[Chorus]
+Swim on through the waters, wild and free
+You are the lifeblood of the great green sea
+Up where the rivers and the mountains meet
+Your sacred journey is at last complete
+
+[Outro]
+Rest now in the emerald deep...
+In the silence... of the woods...`,
           },
           {
             num: 12,
             code: '12',
             artKey: 'en_04',
             title: 'Wings Over the Canopy (Hawk)',
-            englishTitle: 'Wildlife Theme IV — Red-Tailed Hawk',
-            genre: 'Soaring Airy Ambient',
-            kind: 'Wildlife Theme • Instrumental',
-            exactFiles: ['forest/12_Wings Over the Canopy (Hawk).mp3', '12_Wings Over the Canopy (Hawk).mp3'],
-            keywords: ['wings', 'hawk'],
+            englishTitle: '매 — 수관 위를 나는 매',
+            genre: 'Spirits of Cascadia • 70 BPM',
+            kind: 'Female Vocal',
+            exactFiles: ['forest/Above_The_Emerald_Canopy.mp3', 'Above_The_Emerald_Canopy.mp3', 'forest/12_Wings Over the Canopy (Hawk).mp3', '12_Wings Over the Canopy (Hawk).mp3'],
+            keywords: ['wings', 'hawk', 'above_the_emerald_canopy'],
             ruleNote:
-              'Hawk Wildlife Theme — High, open-sky harmonics gliding effortlessly above the forest treetops.',
+              'Part 2. Spirits of Cascadia (Track 12) — 매: 수관 위를 나는 매. 에메랄드빛 숲의 바다 저 높이 위에서 구름과 함께 자유롭게 활공하는 매의 시선을 노래합니다.',
             linerNote:
-              '야생동물 테마 IV (매) — 울창한 숲의 수관 위 높은 하늘을 고요히 활공하는 매의 시선을 담았습니다.',
+              '확정 음원 파일명: Above_The_Emerald_Canopy.mp3 (70 BPM / 3:00)',
             synthChord: [246.94, 293.66, 369.99, 440.0],
-            synthDuration: 144,
-            lyrics: null,
+            synthDuration: 180,
+            lyrics: `[Verse]
+High above the emerald sea
+The world is still and wild and free
+I drift upon the unseen air
+With nothing left to fear or care
+
+[Chorus]
+Rising up to touch the sky!
+Watching all the clouds go by!
+From the heights I see the green!
+The calmest world I've ever seen!
+
+[Outro]
+Soaring down
+Peace is found
+(Fading away)`,
           },
           {
             num: 13,
             code: '13',
             artKey: 'en_05',
             title: 'Footsteps of the Quiet Fox (Fox)',
-            englishTitle: 'Wildlife Theme V — Red Fox',
-            genre: 'Playful Woodland Pizzicato',
-            kind: 'Wildlife Theme • Instrumental',
-            exactFiles: ['forest/13_Footsteps of the Quiet Fox (Fox).mp3', '13_Footsteps of the Quiet Fox (Fox).mp3'],
-            keywords: ['footsteps', 'quiet', 'fox'],
+            englishTitle: '여우 — 고요한 여우의 발자국',
+            genre: 'Spirits of Cascadia • 80 BPM',
+            kind: 'Male Vocal',
+            exactFiles: ['forest/Beneath_The_Ancient_Boughs.mp3', 'Beneath_The_Ancient_Boughs.mp3', 'forest/13_Footsteps of the Quiet Fox (Fox).mp3', '13_Footsteps of the Quiet Fox (Fox).mp3'],
+            keywords: ['footsteps', 'quiet', 'fox', 'beneath_the_ancient_boughs'],
             ruleNote:
-              'Fox Wildlife Theme — Light, curious woodland motifs following a red fox trotting softly among neighboring creatures.',
+              'Part 2. Spirits of Cascadia (Track 13) — 여우: 고요한 여우의 발자국. 고목 사이 에메랄드빛 안개와 황금빛 햇살 속에서 숲의 노래에 귀 기울이는 피날레 남성 보컬 곡입니다.',
             linerNote:
-              '야생동물 테마 V (여우) — 숲속 이웃들 사이를 가볍고 영리한 발걸음으로 누비는 붉은 여우의 테마곡입니다.',
+              '확정 음원 파일명: Beneath_The_Ancient_Boughs.mp3 (80 BPM / 3:00)',
             synthChord: [293.66, 349.23, 440.0, 523.25],
-            synthDuration: 150,
-            lyrics: null,
+            synthDuration: 180,
+            lyrics: `[Verse 1]
+Emerald mist in the ancient trees
+Mossy paths and a gentle breeze
+Step inside where the stillness grows
+Where the heart finds the peace it knows
+Sunlight filters in golden streams
+Waking the forest from its dreams
+
+[Chorus]
+Listen close to the forest's song
+This is where your heart belongs
+Let the healing green wash over you
+Let your spirit feel the emerald hue
+Cascadia, O Cascadia
+Breathe it in, let it go
+
+[Verse 2]
+Giants stand with their roots so deep
+Secrets that the old woods keep
+Every leaf breathes in the open air
+Floating soft on the fragrant air
+Drink it in, let the stillness grow
+In the quiet you will know
+
+[Chorus]
+Listen close to the forest's song
+This is where your heart belongs
+Let the healing green wash over you
+Let your spirit feel the emerald hue
+Cascadia, O Cascadia
+Breathe it in, let it go`,
           },
         ],
       },
@@ -1498,6 +1837,7 @@ A world we made our own little forest
 
     // DOM Elements
     const audioEl = document.getElementById('audioEngine');
+    const audioPreloader = document.getElementById('audioPreloader');
     const videoVisualEl = document.getElementById('videoVisualEl');
     const tracklistContainer = document.getElementById('tracklistContainer');
     const lyricsBody = document.getElementById('lyricsBody');
@@ -1566,7 +1906,8 @@ A world we made our own little forest
 
     // Escape HTML entities safely
     function escapeHtml(str) {
-      return String(str ?? '')
+      if (str == null) return '';
+      return String(str)
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
@@ -1574,20 +1915,46 @@ A world we made our own little forest
         .replace(/'/g, '&#39;');
     }
 
-    // Update Now Playing source badge (Hosted/Local Audio vs Synth Preview)
+    // Update Now Playing source badge
     function updateSourceBadge(track) {
-      if (!nowPlayingSourceBadge) return;
-      const { audioSrc, hasPureAudio, label } = getTrackPlaybackSources(track.num);
+      if (!nowPlayingSourceBadge || !track) return;
+      const { audioSrc, hasPureAudio, hasVideo, label } = getTrackPlaybackSources(track.num);
       if (audioSrc) {
+        nowPlayingSourceBadge.className =
+          'text-[11px] px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-400/30 font-medium';
         nowPlayingSourceBadge.textContent = hasPureAudio
           ? `Audio Ready (${label})`
           : `MP4 Audio Ready (${label})`;
-        nowPlayingSourceBadge.className =
-          'text-[11px] px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-400/30 font-medium';
       } else {
-        nowPlayingSourceBadge.textContent = 'Synth Preview Ready (No Audio File)';
         nowPlayingSourceBadge.className =
           'text-[11px] px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-400/30 font-medium';
+        nowPlayingSourceBadge.textContent = 'Synth Preview Ready';
+      }
+    }
+
+    // Resilient resume attempts only on genuine OS audio interruption (avoids rapid play() jitter over Bluetooth)
+    function scheduleBluetoothResume() {
+      state.btResumeTimers.forEach((t) => clearTimeout(t));
+      state.btResumeTimers = [];
+      const id = setTimeout(() => {
+        if (!state.userPaused && state.isPlaying && state.playbackMode === 'file' && audioEl.paused && !audioEl.ended) {
+          audioEl.play().catch(() => {});
+        }
+      }, 650);
+      state.btResumeTimers.push(id);
+    }
+
+    // Pre-buffer the upcoming track silently so track transitions and Wi-Fi dips never stutter
+    function prebufferNextTrack() {
+      if (!audioPreloader) return;
+      const tracks = getCurrentTracks();
+      if (!tracks.length) return;
+      const nextIdx = (state.currentIndex + 1) % tracks.length;
+      const nextTrack = tracks[nextIdx];
+      const { audioSrc } = getTrackPlaybackSources(nextTrack.num);
+      if (audioSrc && audioPreloader.src !== new URL(audioSrc, window.location.href).href) {
+        audioPreloader.src = audioSrc;
+        audioPreloader.load();
       }
     }
 
@@ -1600,20 +1967,6 @@ A world we made our own little forest
         iconPause.classList.add('hidden');
         iconPlay.classList.remove('hidden');
       }
-    }
-
-    // Resilient resume attempts when screen lock or Car Bluetooth AVRCP triggers an unintended pause
-    function scheduleBluetoothResume() {
-      state.btResumeTimers.forEach((t) => clearTimeout(t));
-      state.btResumeTimers = [];
-      [120, 450, 1000].forEach((delay) => {
-        const id = setTimeout(() => {
-          if (!state.userPaused && state.isPlaying && state.playbackMode === 'file' && audioEl.paused && !audioEl.ended) {
-            audioEl.play().catch(() => {});
-          }
-        }, delay);
-        state.btResumeTimers.push(id);
-      });
     }
 
     // Media Session API for Lockscreen & Car Bluetooth Controls
@@ -2337,11 +2690,11 @@ A world we made our own little forest
     function startLyricSyncLoop() {
       stopLyricSyncLoop();
       state.lyricSyncTimer = setInterval(() => {
-        if (!state.isPlaying || !state.showCoverLyrics) return;
+        if (!state.isPlaying || !state.showCoverLyrics || document.visibilityState !== 'visible') return;
         if (state.playbackMode === 'file' && Number.isFinite(audioEl.currentTime)) {
           updateCoverLyricsOverlay(audioEl.currentTime, audioEl.duration);
         }
-      }, 100);
+      }, 220);
     }
 
     function stopLyricSyncLoop() {
@@ -2479,6 +2832,7 @@ A world we made our own little forest
         durationLabel.textContent = formatTime(track.synthDuration);
       }
 
+      prebufferNextTrack();
       updatePlayerHeader(track);
       renderTracklist();
       renderLyricsAndNotes(track);
@@ -3024,8 +3378,9 @@ A world we made our own little forest
           if (Number.isFinite(audioEl.duration)) {
             durationLabel.textContent = formatTime(audioEl.duration);
           }
-          updateCoverLyricsOverlay(audioEl.currentTime, audioEl.duration);
-          updateMediaSessionPositionState();
+          if (document.visibilityState === 'visible') {
+            updateCoverLyricsOverlay(audioEl.currentTime, audioEl.duration);
+          }
         }
       });
 
@@ -3036,6 +3391,7 @@ A world we made our own little forest
             state.isPlaying = true;
             updatePlayPauseUI();
           }
+          updateMediaSessionPositionState();
           startLyricSyncLoop();
           syncVisualVideoPlayback(true);
         }
